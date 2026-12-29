@@ -29,6 +29,13 @@
     return scanned || localStorage.getItem("drop-host") || "";
   }
 
+  // Tells the app around the chat that something arrived or was delivered, so it can say so on any screen
+  function announce(type, item) {
+    const note = { sharptDrop: type, kind: item.kind, name: String(item.kind === "file" ? item.name : item.text).replace(/\s+/g, " ").slice(0, 60) };
+    if (window.parent !== window) window.parent.postMessage(note, location.origin);
+    else window.dispatchEvent(new CustomEvent("sharpt-drop", { detail: note }));
+  }
+
   function setReady(ready) {
     $("sharedSend").disabled = !ready;
     if (!isPC) $("offline").hidden = ready;
@@ -76,6 +83,7 @@
       if (conn && conn !== c) conn.close();
       conn = c;
       setReady(true);
+      if (isPC) localStorage.setItem("drop-paired", "1"); // next time, listen as soon as Sharpt opens
       say(isPC ? "Phone connected" : "Connected to your PC");
     });
     c.on("data", receive);
@@ -93,16 +101,18 @@
     if (!msg || typeof msg !== "object") return;
     if (msg.kind === "ack") {
       const item = waiting.shift();
-      if (item) update(item, "sent");
+      if (item) { update(item, "sent"); announce("sent", item); }
       say(waiting.length ? "Sending…" : "Delivered");
       return;
     }
-    if (msg.kind === "text" && typeof msg.text === "string") keep({ dir: "in", kind: "text", text: msg.text });
+    let item;
+    if (msg.kind === "text" && typeof msg.text === "string") item = keep({ dir: "in", kind: "text", text: msg.text });
     else if (msg.kind === "file" && msg.data) {
       const type = String(msg.type || "");
-      keep({ dir: "in", kind: "file", name: String(msg.name || "file"), type, blob: new Blob([msg.data], { type: kindOf(type) }) });
+      item = keep({ dir: "in", kind: "file", name: String(msg.name || "file"), type, blob: new Blob([msg.data], { type: kindOf(type) }) });
     } else return;
     conn.send({ kind: "ack" });
+    announce("received", item);
   }
 
   // Only plain images are previewed. Everything else is saved as raw bytes,
@@ -362,7 +372,7 @@
   if (isPC) {
     $("camera").hidden = true;
     $("reset").hidden = false;
-    $("reset").onclick = () => { localStorage.removeItem("drop-id"); location.reload(); };
+    $("reset").onclick = () => { localStorage.removeItem("drop-id"); localStorage.removeItem("drop-paired"); location.reload(); };
     // (only inside a frame: watching its own element would set the value it watches, for ever)
     if (window.parent !== window) try {
       const host = window.parent.document.documentElement;

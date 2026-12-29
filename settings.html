@@ -46,10 +46,12 @@
   }));
   show();
 
+  // Shown over the chat, this page asks it to start afresh once closed
+  const tellChat = () => { if (window.parent !== window) window.parent.postMessage({ sharptCleared: true }, location.origin); };
   const failed = () => say("Could not clear. Check that site storage is allowed.");
   document.getElementById("history").addEventListener("click", () => {
     if (!confirm("Clear the messages and files kept by Drop in this browser?")) return;
-    DropHistory.clear().then(() => say("History cleared."), failed);
+    DropHistory.clear().then(() => { say("History cleared."); tellChat(); }, failed);
   });
   document.getElementById("all").addEventListener("click", () => {
     if (!confirm("Delete history, profile, theme and the saved computer from this browser? This cannot be undone.")) return;
@@ -57,11 +59,11 @@
       // Only Sharpt's own keys: other pages on this address may keep theirs here too
       ["sharpt-prefs", "sharpt-profile", "drop-host", "drop-id"].forEach((k) => localStorage.removeItem(k));
       SharptPrefs.set("dark"); localStorage.removeItem("sharpt-prefs");
-      show(); say("Everything deleted.");
+      show(); say("Everything deleted."); tellChat();
     }).catch(failed);
   });
 })();
 </script>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

@@ -6,6 +6,8 @@
   // Back on a sub page returns to where you came from, so the history does not pile up
   const back = $("back");
   if (back) back.addEventListener("click", (e) => {
+    // Opened over the chat: closing that layer is the way back
+    if (window.parent !== window) { e.preventDefault(); window.parent.history.back(); return; }
     if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); }
   });
   if (!$("chat")) return;
@@ -26,14 +28,17 @@
   const layers = {
     menu: { parts: [$("menu")], button: $("more") },
     sheet: { parts: [$("sheet"), $("scrim")], button: $("attach") },
-    viewer: { parts: [viewer] }
+    viewer: { parts: [viewer] },
+    page: { parts: [$("page")] }
   };
   function hide() {
     if (!layer) return;
     const { parts, button } = layers[layer];
     parts.forEach((p) => p.classList.remove("open"));
     if (button) button.setAttribute("aria-expanded", "false");
+    const was = layer;
     layer = null;
+    if (was === "page") closedPage();
   }
   function open(name) {
     const had = layer;
@@ -57,10 +62,37 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && layer) { const b = layers[layer].button; close(); b?.focus(); } });
   $("menu").addEventListener("click", (e) => {
     const link = e.target.closest("a");
-    // replace, so the menu's history entry becomes the new page and Back returns to the chat
-    if (link) { e.preventDefault(); hide(); if (history.state?.layer) location.replace(link.href); else location.assign(link.href); }
+    if (link) { e.preventDefault(); openPage(link.getAttribute("href")); }
     else if (e.target.closest("button")) close();
   });
+  // Profile, Settings and Help open over the chat: leaving the page would drop the connection
+  let cleared = false;
+  function openPage(href) {
+    const frame = document.createElement("iframe");
+    frame.title = "Sharpt Drop page"; frame.src = href;
+    $("page").replaceChildren(frame);
+    open("page");
+  }
+  function closedPage() {
+    paintMe();
+    if (cleared) { location.reload(); return; }
+    setTimeout(() => { if (layer !== "page") $("page").replaceChildren(); }, 300);
+  }
+  $("me").addEventListener("click", (e) => { e.preventDefault(); openPage("profile.html"); });
+  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.sharptCleared) cleared = true; });
+
+  // Something arrived, or reached the computer: shown over whatever is open
+  let timer = 0;
+  addEventListener("sharpt-drop", (e) => {
+    const { sharptDrop, kind, name } = e.detail, got = sharptDrop === "received";
+    const toast = $("toast");
+    toast.textContent = (got ? (kind === "file" ? "New file: " : "New message: ") : "Delivered: ") + name;
+    toast.classList.add("open");
+    clearTimeout(timer); timer = setTimeout(() => toast.classList.remove("open"), 4000);
+    if (got) navigator.vibrate?.(60);
+  });
+  $("toast").onclick = () => { $("toast").classList.remove("open"); close(); setTimeout(() => toEnd(), 50); };
+
   // A choice in the sheet closes it; the file picker still reports back
   $("sheet").addEventListener("click", (e) => { if (e.target.closest("input, #paste")) setTimeout(close, 0); });
 
