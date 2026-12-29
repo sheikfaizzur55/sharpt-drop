@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings · Sharpt</title>
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1c1c1c">
+<link rel="stylesheet" href="drop.css?v=5">
+<link rel="stylesheet" href="pages.css?v=1">
+<script src="prefs.js?v=1"></script>
+</head>
+<body class="page">
+<nav aria-label="Pages">
+  <a href="index.html">Drop</a>
+  <a href="profile.html">Profile</a>
+  <a href="settings.html" aria-current="page">Settings</a>
+  <a href="about.html">Help &amp; About</a>
+</nav>
+<main>
+  <h1>Settings</h1>
+  <p class="note">These apply to this browser only. Settings inside the Sharpt extension are separate.</p>
+
+  <h2 id="themeLabel">Theme</h2>
+  <div class="box" role="radiogroup" aria-labelledby="themeLabel">
+    <label class="row"><span>Dark</span><input type="radio" name="theme" value="dark"></label>
+    <label class="row"><span>Light</span><input type="radio" name="theme" value="light"></label>
+    <label class="row"><span>Match device<small>Follows your phone or computer</small></span><input type="radio" name="theme" value="system"></label>
+  </div>
+
+  <h2>Data in this browser</h2>
+  <div class="actions">
+    <button type="button" id="history">Clear Drop history</button>
+    <button type="button" id="all" class="danger">Delete everything</button>
+  </div>
+  <p class="note">"Delete everything" removes history, profile, theme and the saved computer from this browser. It does not touch the extension.</p>
+  <p id="status" role="status"></p>
+</main>
+<script src="history.js?v=5"></script>
+<script>
+(function () {
+  "use strict";
+  const say = (text) => { document.getElementById("status").textContent = text; };
+  const radios = [...document.querySelectorAll("input[name=theme]")];
+  const show = () => radios.forEach((r) => { r.checked = r.value === SharptPrefs.get(); });
+  radios.forEach((r) => r.addEventListener("change", () => {
+    say(SharptPrefs.set(r.value) ? "Theme saved." : "Theme changed, but this browser would not save it.");
+  }));
+  show();
+
+  const failed = () => say("Could not clear. Check that site storage is allowed.");
+  document.getElementById("history").addEventListener("click", () => {
+    if (!confirm("Clear the messages and files kept by Drop in this browser?")) return;
+    DropHistory.clear().then(() => say("History cleared."), failed);
+  });
+  document.getElementById("all").addEventListener("click", () => {
+    if (!confirm("Delete history, profile, theme and the saved computer from this browser? This cannot be undone.")) return;
+    DropHistory.clear().then(() => {
+      // Only Sharpt's own keys: other pages on this address may keep theirs here too
+      ["sharpt-prefs", "sharpt-profile", "drop-host", "drop-id"].forEach((k) => localStorage.removeItem(k));
+      SharptPrefs.set("dark"); localStorage.removeItem("sharpt-prefs");
+      show(); say("Everything deleted.");
+    }).catch(failed);
+  });
+})();
+</script>
+</body>
+</html>

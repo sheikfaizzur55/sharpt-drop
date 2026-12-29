@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Profile · Sharpt</title>
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1c1c1c">
+<link rel="stylesheet" href="drop.css?v=5">
+<link rel="stylesheet" href="pages.css?v=1">
+<script src="prefs.js?v=1"></script>
+</head>
+<body class="page">
+<nav aria-label="Pages">
+  <a href="index.html">Drop</a>
+  <a href="profile.html" aria-current="page">Profile</a>
+  <a href="settings.html">Settings</a>
+  <a href="about.html">Help &amp; About</a>
+</nav>
+<main>
+  <h1>Profile</h1>
+  <p class="note">Your name and avatar stay in this browser. Nothing is uploaded, and they are not synced with the Sharpt extension.</p>
+
+  <div class="who"><span class="face" id="face" aria-hidden="true">S</span><b id="shown">Sharpt</b></div>
+
+  <form id="form">
+    <label class="field" for="name">Name</label>
+    <input type="text" id="name" maxlength="40" autocomplete="off" placeholder="What should we call you?">
+    <fieldset>
+      <legend>Avatar</legend>
+      <div class="picks" id="picks"></div>
+    </fieldset>
+    <div class="actions">
+      <button type="submit" class="main">Save</button>
+      <button type="button" id="remove" class="danger">Remove profile</button>
+    </div>
+    <p id="status" role="status"></p>
+  </form>
+</main>
+<script src="avatars.js"></script>
+<script>
+(function () {
+  "use strict";
+  const KEY = "sharpt-profile", $ = (id) => document.getElementById(id);
+  const say = (text) => { $("status").textContent = text; };
+  const read = () => {
+    try { const p = JSON.parse(localStorage.getItem(KEY)) || {}; return { name: String(p.name || "").slice(0, 40), avatar: String(p.avatar || "") }; }
+    catch { return { name: "", avatar: "" }; }
+  };
+  const chosen = () => document.querySelector("input[name=avatar]:checked")?.value || "";
+
+  [{ id: "", name: "Initial" }, ...SharptAvatars.list].forEach((a) => {
+    const label = document.createElement("label"); label.className = "pick"; label.title = a.name;
+    const input = document.createElement("input"); input.type = "radio"; input.name = "avatar"; input.value = a.id; input.setAttribute("aria-label", a.name);
+    const face = document.createElement("span");
+    if (a.svg) face.innerHTML = a.svg; else face.textContent = "Aa";
+    label.append(input, face); $("picks").append(label);
+  });
+
+  // The preview follows what is typed and picked, before it is saved
+  function preview() {
+    const name = $("name").value.trim(), avatar = SharptAvatars.get(chosen());
+    $("shown").textContent = name || "Sharpt";
+    if (avatar) $("face").innerHTML = avatar.svg;
+    else $("face").textContent = (Array.from(name)[0] || "S").toUpperCase();
+  }
+  function fill() {
+    const p = read();
+    $("name").value = p.name;
+    const pick = [...document.querySelectorAll("input[name=avatar]")].find((i) => i.value === p.avatar) || document.querySelector("input[name=avatar]");
+    pick.checked = true;
+    preview();
+  }
+
+  $("form").addEventListener("input", () => { say(""); preview(); });
+  $("form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    try { localStorage.setItem(KEY, JSON.stringify({ name: $("name").value.trim(), avatar: chosen() })); say("Saved in this browser."); }
+    catch { say("This browser would not save it. Check that site storage is allowed."); }
+  });
+  $("remove").addEventListener("click", () => {
+    if (!confirm("Remove your name and avatar from this browser?")) return;
+    try { localStorage.removeItem(KEY); } catch { /* nothing was saved */ }
+    fill(); say("Profile removed.");
+  });
+  fill();
+})();
+</script>
+</body>
+</html>
