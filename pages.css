@@ -1,0 +1,49 @@
+/* Profile, Settings and Help/About. Colours and buttons come from drop.css. */
+body.page{display:block;height:auto;min-height:100dvh}
+.page nav{position:sticky;top:0;z-index:1;display:flex;justify-content:center;gap:4px;padding:8px;background:var(--bg);border-bottom:1px solid var(--line)}
+.page nav a{display:flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:500;white-space:nowrap}
+.page nav a:hover{background:var(--card)}
+.page nav a[aria-current="page"]{background:var(--card);color:var(--fg)}
+.page main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+.page h1{margin:0 0 4px;font-size:22px}
+.page h2{margin:28px 0 8px;font-size:13px;font-weight:600;color:var(--muted)}
+.page p{margin:0 0 10px}
+.note{color:var(--muted);font-size:13px}
+.box{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 14px;color:var(--fg);text-decoration:none}
+.row+.row{border-top:1px solid var(--line)}
+label.row{cursor:pointer}
+a.row:hover,label.row:hover{background:var(--card)}
+.row span{flex:1;min-width:0;overflow-wrap:anywhere}
+.row small{display:block;color:var(--muted);font-size:12.5px}
+.row input[type=radio]{accent-color:var(--accent);width:18px;height:18px;margin:0}
+.page button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
+.page button.main{border-color:var(--accent);background:var(--accent);color:var(--on)}
+.page button.danger{color:#d9534f}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.actions+.note{margin-top:10px}
+fieldset{margin-top:4px!important}
+#status{min-height:20px;margin:12px 0 0;color:var(--muted);font-size:13px}
+.who{display:flex;align-items:center;gap:14px;margin:16px 0}
+.face{flex:none;display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:var(--card);font-size:28px;font-weight:600;overflow:hidden}
+.face svg,.pick svg{width:100%;height:100%;fill:initial;stroke:none}
+/* the avatars draw their own lines, so undo the icon style from drop.css */
+.face svg *,.pick svg *{stroke-linecap:round}
+.who b{font-size:17px;overflow-wrap:anywhere}
+.field{display:block;margin-bottom:6px;font-weight:500}
+input[type=text]{width:100%;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit;font:inherit}
+fieldset{margin:0;padding:0;border:0}
+legend{padding:0;margin:20px 0 8px;font-weight:500}
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.pick{position:relative;width:52px;height:52px;cursor:pointer}
+.pick input{position:absolute;opacity:0}
+.pick span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--card);border:2px solid transparent;overflow:hidden;font-size:11px}
+.pick input:checked+span{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.pick input:focus-visible+span{outline:2px solid var(--accent);outline-offset:4px}
+details{padding:0 14px}
+details+details{border-top:1px solid var(--line)}
+summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;font-weight:500}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--muted);font-size:18px}
+details[open] summary::after{content:"−"}
+details p{color:var(--muted)}
