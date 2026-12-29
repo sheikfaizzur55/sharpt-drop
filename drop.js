@@ -10,6 +10,10 @@
   const hostId = isPC ? loadId() : phoneHost();
   let peer, conn;
   const waiting = []; // sent and not yet acknowledged, oldest first
+  const seen = new Set(); // ids of messages already received, so a repeat is not listed twice
+  const RETRY_AGE = 24 * 60 * 60 * 1000; // older undelivered items wait for a tap on Resend
+  let chain = Promise.resolve(); // sends one after another, in the order asked for
+  let again = 0; // the phone's next reconnect attempt
   const views = new Map(); // item -> its time label and object URL
 
   const say = (msg) => { $("status").textContent = msg; };
@@ -66,6 +70,7 @@
 
     peer.on("disconnected", () => { if (!peer.destroyed) setTimeout(() => peer.disconnected && !peer.destroyed && peer.reconnect(), 2000); });
     peer.on("error", (err) => {
+      if (!conn) reconnect(5000);
       if (err.type === "peer-unavailable") say("Computer not found. Open it there, then tap Retry.");
       else if (["server-error", "network", "socket-error", "socket-closed"].includes(err.type)) say(isPC ? "Can't reach the pairing server. Check the internet connection." : "Can't reach the pairing server. Check your internet, then tap Retry.");
       else if (err.type === "unavailable-id") say("Drop is already open in another window. Close it there and reopen this.");
@@ -78,21 +83,65 @@
     attach(peer.connect(hostId, { reliable: true }));
   }
 
+  // The phone tries again by itself; the computer only has to wait
+  function reconnect(wait) {
+    if (isPC) return;
+    clearTimeout(again);
+    again = setTimeout(() => {
+      if (conn || !peer || peer.destroyed || document.hidden) return;
+      if (peer.disconnected) peer.reconnect();
+      else if (peer.open) connect();
+      reconnect(8000);
+    }, wait);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !conn) reconnect(300); });
+
+  // Sends now if connected. If not, the item waits and goes with the next connection
+  function transmit(item) {
+    if (!conn) { update(item, "waiting"); return; }
+    if (item.state === "sending" && item.via === conn) return;
+    const c = conn;
+    item.via = c;
+    item.mid = item.mid || crypto.randomUUID();
+    update(item, "sending");
+    say(item.kind === "file" ? "Sending " + item.name + "…" : "Sending…");
+    chain = chain.then(async () => {
+      const msg = item.kind === "text" ? { kind: "text", mid: item.mid, text: item.text }
+        : { kind: "file", mid: item.mid, name: item.name, type: item.type, data: await item.blob.arrayBuffer() };
+      if (c !== conn || item.gone) return;
+      c.send(msg);
+      waiting.push(item);
+    }).catch(() => update(item, "failed"));
+  }
+
+  // Everything that did not arrive, oldest first
+  function flush() {
+    waiting.length = 0;
+    for (const item of views.keys()) {
+      if (item.dir === "out" && (item.state === "waiting" || (item.state !== "sent" && Date.now() - item.time < RETRY_AGE))) transmit(item);
+    }
+  }
+
   function attach(c) {
     c.on("open", () => {
-      if (conn && conn !== c) conn.close();
+      const old = conn;
       conn = c;
+      if (old && old !== c) old.close();
+      clearTimeout(again);
       setReady(true);
       if (isPC) localStorage.setItem("drop-paired", "1"); // next time, listen as soon as Sharpt opens
       say(isPC ? "Phone connected" : "Connected to your PC");
+      flush();
     });
     c.on("data", receive);
     c.on("close", () => {
       if (conn !== c) return;
       conn = null;
       setReady(false);
-      for (const item of waiting.splice(0)) update(item, "failed");
-      say(isPC ? "Phone disconnected. Waiting…" : "Disconnected. Reload to reconnect.");
+      waiting.length = 0;
+      for (const item of views.keys()) if (item.state === "sending") update(item, "failed");
+      say(isPC ? "Phone disconnected. Waiting…" : "Disconnected. Reconnecting…");
+      reconnect(2000);
     });
     c.on("error", (err) => say("Transfer problem: " + err.type));
   }
@@ -100,18 +149,22 @@
   function receive(msg) {
     if (!msg || typeof msg !== "object") return;
     if (msg.kind === "ack") {
-      const item = waiting.shift();
+      // an older version of the other side acknowledges without an id: then it is the oldest one
+      const at = msg.mid ? waiting.findIndex((i) => i.mid === msg.mid) : 0;
+      const item = at < 0 ? null : waiting.splice(at, 1)[0];
       if (item) { update(item, "sent"); announce("sent", item); }
       say(waiting.length ? "Sending…" : "Delivered");
       return;
     }
+    const mid = typeof msg.mid === "string" ? msg.mid : "";
+    if (mid && seen.has(mid)) { conn.send({ kind: "ack", mid }); return; } // sent again because our answer got lost
     let item;
-    if (msg.kind === "text" && typeof msg.text === "string") item = keep({ dir: "in", kind: "text", text: msg.text });
+    if (msg.kind === "text" && typeof msg.text === "string") item = keep({ dir: "in", kind: "text", mid, text: msg.text });
     else if (msg.kind === "file" && msg.data) {
       const type = String(msg.type || "");
-      item = keep({ dir: "in", kind: "file", name: String(msg.name || "file"), type, blob: new Blob([msg.data], { type: kindOf(type) }) });
+      item = keep({ dir: "in", kind: "file", mid, name: String(msg.name || "file"), type, blob: new Blob([msg.data], { type: kindOf(type) }) });
     } else return;
-    conn.send({ kind: "ack" });
+    conn.send({ kind: "ack", mid });
     announce("received", item);
   }
 
@@ -152,11 +205,13 @@
         setTimeout(() => { b.textContent = "Delete"; }, 3000);
       } else remove(item);
     });
+    const resend = item.dir === "out" ? action(meta, "Resend", () => transmit(item)) : null;
+    if (item.dir === "in" && item.mid) seen.add(item.mid);
     const state = el("span");
     li.append(meta, state);
     state.className = "when";
     $("list").append(li);
-    views.set(item, { li, state, url });
+    views.set(item, { li, state, url, resend });
     label(item);
     $("empty").hidden = true;
     $("clear").hidden = false;
@@ -167,6 +222,7 @@
     const b = el("button", { type: "button", textContent: name });
     b.onclick = () => run(b);
     row.append(b);
+    return b;
   }
 
   async function copy(button, write) {
@@ -204,8 +260,9 @@
   function label(item) {
     const v = views.get(item);
     if (!v) return;
-    const words = item.dir === "out" ? { sending: "Sending…", sent: "Delivered", failed: "Not delivered" }[item.state] : "";
+    const words = item.dir === "out" ? { sending: "Sending…", sent: "Delivered", failed: "Not delivered", waiting: "Waiting to send" }[item.state] : "";
     v.state.textContent = clock(item.time) + (words ? " · " + words : "");
+    if (v.resend) v.resend.hidden = item.state !== "failed" && item.state !== "waiting";
   }
 
   // Shown at once; storing follows, so a full or blocked store never holds up a transfer
@@ -221,13 +278,11 @@
   function update(item, state) {
     item.state = state;
     label(item);
-    item.saved.then((copy) => { if (copy && !item.gone) { copy.state = state; return H.put(copy); } }).catch(() => {});
+    item.saved.then((copy) => { if (copy && !item.gone) { copy.state = state; copy.mid = item.mid; return H.put(copy); } }).catch(() => {});
   }
 
   function deliver(text) {
-    conn.send({ kind: "text", text });
-    waiting.push(keep({ dir: "out", kind: "text", text, state: "sending" }));
-    say("Sending…");
+    transmit(keep({ dir: "out", kind: "text", mid: crypto.randomUUID(), text, state: "waiting" }));
   }
 
   function sendText() {
@@ -241,11 +296,7 @@
   async function sendFiles(files) {
     for (const f of files) {
       if (f.size > MAX) { say(f.name + " is over 100 MB"); continue; }
-      const data = await f.arrayBuffer();
-      if (!conn) { say("Not connected. " + f.name + " was not sent."); return; }
-      conn.send({ kind: "file", name: f.name, type: f.type, data });
-      waiting.push(keep({ dir: "out", kind: "file", name: f.name, type: f.type, blob: f, state: "sending" }));
-      say("Sending " + f.name + "…");
+      transmit(keep({ dir: "out", kind: "file", mid: crypto.randomUUID(), name: f.name, type: f.type, blob: f, state: "waiting" }));
     }
   }
 
@@ -346,8 +397,9 @@
   $("clear").onclick = () => {
     if (!window.confirm("Clear the history on this device? Received files you haven't saved will be lost.")) return;
     H.clear().catch(() => {});
-    for (const v of views.values()) if (v.url) URL.revokeObjectURL(v.url);
+    for (const [item, v] of views) { item.gone = true; if (v.url) URL.revokeObjectURL(v.url); }
     views.clear();
+    waiting.length = 0;
     lastDay = "";
     $("list").textContent = "";
     $("empty").hidden = false;
