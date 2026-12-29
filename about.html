@@ -2,23 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Help &amp; About · Sharpt</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#1c1c1c">
 <link rel="stylesheet" href="drop.css?v=5">
 <link rel="stylesheet" href="pages.css?v=1">
+<link rel="stylesheet" href="app.css?v=1">
 <script src="prefs.js?v=1"></script>
 </head>
 <body class="page">
-<nav aria-label="Pages">
-  <a href="index.html">Drop</a>
-  <a href="profile.html">Profile</a>
-  <a href="settings.html">Settings</a>
-  <a href="about.html" aria-current="page">Help &amp; About</a>
-</nav>
+<header class="appbar">
+  <a class="round" id="back" href="index.html" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+  <div class="title"><h1>Help &amp; About</h1></div>
+</header>
 <main>
-  <h1>Help &amp; About</h1>
 
   <h2>Common questions</h2>
   <div class="box">
@@ -46,5 +44,6 @@
   <p>Sharpt is a writing tool that runs as a browser extension. Drop is its page for passing text and files between a phone and a computer.</p>
   <p class="note">These pages have no accounts, ads or tracking code. Your profile, theme and Drop history are kept in your browser. GitHub hosts the pages and may log visits.</p>
 </main>
+<script src="app.js?v=1"></script>
 </body>
 </html>

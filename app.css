@@ -1,0 +1,81 @@
+/* Mobile app shell for the phone page and its sub pages. Loaded after drop.css and pages.css. */
+@view-transition{navigation:auto}
+:root{--ease:cubic-bezier(.2,.8,.2,1);--shadow:0 8px 28px rgb(0 0 0/.28)}
+html,body{overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+/* Pinned to the screen: only the message list scrolls, so the app bar and message box cannot slide away */
+body:not(.page){position:fixed;inset:0;height:auto}
+body.page{overflow-y:auto;height:100dvh}
+
+/* App bar */
+.appbar{position:relative;z-index:3;flex:none;display:flex;align-items:center;gap:10px;min-height:calc(56px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));border-bottom:1px solid var(--line);background:var(--bg)}
+.page .appbar{position:sticky;top:0}
+.title{flex:1;min-width:0}
+.appbar h1,.page .appbar h1{margin:0;font-size:17px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{display:flex;align-items:flex-start;gap:6px}
+.sub #dot{margin-top:4px}
+.sub #status{margin:0;min-height:0;font-size:12.5px;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.avatar{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--card);color:var(--fg);font-weight:600;text-decoration:none;overflow:hidden}
+.avatar svg{width:100%;height:100%;fill:initial;stroke:none}
+.round,header button.round,.page button.round{flex:none;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--fg)}
+.round svg{width:22px;height:22px;stroke-width:2}
+
+/* Overflow menu */
+.menu{position:absolute;top:calc(100% - 4px);right:max(8px,env(safe-area-inset-right));min-width:210px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--bg);box-shadow:var(--shadow);transform-origin:top right;transform:scale(.92);opacity:0;visibility:hidden;transition:transform .18s var(--ease),opacity .14s,visibility 0s .18s}
+.menu.open{transform:none;opacity:1;visibility:visible;transition:transform .22s var(--ease),opacity .16s}
+.menu a,header .menu button{display:flex;align-items:center;width:100%;min-height:48px;padding:0 14px;border:0;border-radius:10px;background:none;color:var(--fg);font-size:15px;text-decoration:none;text-align:left}
+header .menu button.danger{color:#d9534f}
+.menu a:active,header .menu button:active{background:var(--card)}
+
+/* Messages */
+#chat{overscroll-behavior:contain;padding:8px 12px 12px;scrollbar-width:thin}
+.day{position:sticky;top:0;z-index:1;padding:3px 12px;border-radius:999px;background:var(--card)}
+.msg{max-width:min(82%,420px);padding:6px;border-radius:18px 18px 18px 6px}
+.msg.out{border-radius:18px 18px 6px 18px}
+.msg pre{padding:2px 6px}
+.msg img{width:240px;max-width:100%;height:160px;max-height:none;object-fit:cover;border-radius:13px;margin:0;cursor:zoom-in}
+.msg b,.msg small{display:block;padding:0 6px}
+.msg b{margin-top:6px;max-width:240px;font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg small{color:var(--muted);font-size:12px}
+.meta{gap:0;margin-top:4px}
+.meta button,.msg .meta button{min-height:40px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--accent);font-size:13px;font-weight:600}
+.meta button:active{background:var(--bg)}
+.when{margin:0;padding:0 6px;font-size:11px}
+#empty{margin-top:18vh}
+
+/* Message box */
+#composer{flex:none;padding:8px max(8px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:var(--bg)}
+.bar{gap:6px}
+textarea{border-color:transparent;font-size:16px;scrollbar-width:none}
+#attach svg{transition:transform .25s var(--ease)}
+#attach[aria-expanded="true"] svg{transform:rotate(45deg)}
+.send{transition:transform .2s var(--ease),opacity .2s}
+.send:disabled{transform:scale(.88)}
+
+/* Attach sheet */
+#scrim{position:fixed;inset:0;z-index:4;background:rgb(0 0 0/.45);opacity:0;visibility:hidden;transition:opacity .22s,visibility 0s .22s}
+#scrim.open{opacity:1;visibility:visible;transition:opacity .22s}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:5;max-width:520px;margin:0 auto;padding:8px 12px calc(20px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:var(--bg);box-shadow:var(--shadow);transform:translateY(105%);visibility:hidden;transition:transform .24s var(--ease),visibility 0s .24s}
+.sheet.open{transform:none;visibility:visible;transition:transform .32s var(--ease)}
+.grab{display:block;width:36px;height:4px;margin:0 auto 14px;border-radius:2px;background:var(--line)}
+.sheet .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));margin:0}
+.sheet .icon{min-height:84px;gap:8px;font-size:12.5px}
+.sheet .icon svg{width:52px;height:52px;padding:14px;border-radius:50%;background:var(--card)}
+
+/* Jump to latest */
+#latest{position:fixed;right:14px;bottom:calc(74px + env(safe-area-inset-bottom));z-index:2;width:40px;height:40px;min-height:40px;border:1px solid var(--line);background:var(--bg);box-shadow:var(--shadow);opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .16s,transform .2s var(--ease),visibility 0s .2s}
+#latest.open{opacity:1;visibility:visible;transform:none;transition:opacity .16s,transform .2s var(--ease)}
+
+/* Full screen picture */
+#viewer{position:fixed;inset:0;z-index:6;display:grid;place-items:center;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom);background:rgb(0 0 0/.94);opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+#viewer.open{opacity:1;visibility:visible;transition:opacity .2s}
+#viewer img{max-width:100%;max-height:100%;min-height:0;object-fit:contain;transform:scale(.94);transition:transform .3s var(--ease)}
+#viewer.open img{transform:none}
+#viewer .round{position:absolute;top:calc(8px + env(safe-area-inset-top));right:8px;color:#fff;background:rgb(255 255 255/.14)}
+
+/* Touch feedback and movement */
+.round,.avatar,.send,.sheet .icon,#offline button,.page button{transition:transform .15s var(--ease),background-color .15s,opacity .2s}
+.round:active,.avatar:active,.sheet .icon:active,#offline button:active,.page button:active,.send:not(:disabled):active{transform:scale(.93)}
+.msg.new{animation:rise .3s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.96)}}
+.sheet,.menu{color:var(--fg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}@view-transition{navigation:none}}
