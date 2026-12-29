@@ -3,11 +3,14 @@
   const $ = (id) => document.getElementById(id);
   const MAX = 100 * 1024 * 1024; // files are held in memory
   const { phonePage, server } = window.DROP_CONFIG;
+  const H = window.DropHistory;
 
   // Inside the extension this page is the receiver; on the web it is the phone.
   const isPC = location.protocol === "chrome-extension:";
-  const hostId = isPC ? loadId() : location.hash.slice(1);
-  let peer, conn, busy = 0;
+  const hostId = isPC ? loadId() : phoneHost();
+  let peer, conn;
+  const waiting = []; // sent and not yet acknowledged, oldest first
+  const views = new Map(); // item -> its time label and object URL
 
   const say = (msg) => { $("status").textContent = msg; };
 
@@ -20,15 +23,32 @@
     return id;
   }
 
+  function phoneHost() {
+    const scanned = location.hash.slice(1);
+    if (/^drop-[0-9a-f]{32}$/.test(scanned)) localStorage.setItem("drop-host", scanned);
+    return scanned || localStorage.getItem("drop-host") || "";
+  }
+
   function setReady(ready) {
+    $("sharedSend").disabled = !ready;
     $("sendText").disabled = !ready;
-    $("file").disabled = !ready;
-    $("file").parentElement.classList.toggle("off", !ready);
+    for (const input of document.querySelectorAll("input[type=file]")) {
+      input.disabled = !ready;
+      input.parentElement.classList.toggle("off", !ready);
+    }
+    document.body.classList.toggle("ready", ready);
     if (isPC) $("pair").hidden = ready;
   }
 
   function start() {
     peer = isPC ? new Peer(hostId, server) : new Peer(server);
+
+    // A blocked or unreachable server raises no error of its own, so say something after a while
+    setTimeout(() => {
+      if (peer.open || conn || peer.destroyed || !/^(Starting|Connecting)/.test($("status").textContent)) return;
+      say(isPC ? "Can't reach the pairing server. Reload Sharpt on chrome://extensions, then open this again. If it stays, this network may block 0.peerjs.com."
+        : "Can't reach the pairing server. Check your connection and reload this page.");
+    }, 10000);
 
     peer.on("open", () => {
       if (isPC) { say("Waiting for your phone…"); showPairing(); }
@@ -61,6 +81,7 @@
       if (conn !== c) return;
       conn = null;
       setReady(false);
+      for (const item of waiting.splice(0)) update(item, "failed");
       say(isPC ? "Phone disconnected. Waiting…" : "Disconnected. Reload to reconnect.");
     });
     c.on("error", (err) => say("Transfer problem: " + err.type));
@@ -68,60 +89,221 @@
 
   function receive(msg) {
     if (!msg || typeof msg !== "object") return;
-    if (msg.kind === "ack") { busy = Math.max(0, busy - 1); say(busy ? "Sending…" : "Delivered"); return; }
-    if (msg.kind === "text" && typeof msg.text === "string") addText(msg.text);
-    else if (msg.kind === "file" && msg.data) addFile(msg);
-    else return;
+    if (msg.kind === "ack") {
+      const item = waiting.shift();
+      if (item) update(item, "sent");
+      say(waiting.length ? "Sending…" : "Delivered");
+      return;
+    }
+    if (msg.kind === "text" && typeof msg.text === "string") keep({ dir: "in", kind: "text", text: msg.text });
+    else if (msg.kind === "file" && msg.data) {
+      const type = String(msg.type || "");
+      keep({ dir: "in", kind: "file", name: String(msg.name || "file"), type, blob: new Blob([msg.data], { type: kindOf(type) }) });
+    } else return;
     conn.send({ kind: "ack" });
   }
 
+  // Only plain images are previewed. Everything else is saved as raw bytes,
+  // so a received HTML or SVG file can never run inside the extension.
+  const isPicture = (type) => /^image\/(png|jpeg|gif|webp)$/.test(type);
+  const kindOf = (type) => (isPicture(type) ? type : "application/octet-stream");
+
   function el(tag, props = {}) { return Object.assign(document.createElement(tag), props); }
+  const sizeOf = (n) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB");
+  const clock = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const day = (t) => new Date(t).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
 
-  function addText(text) {
-    const li = el("li");
-    const copy = el("button", { textContent: "Copy" });
-    copy.onclick = async () => {
-      try { await navigator.clipboard.writeText(text); copy.textContent = "Copied"; }
-      catch { copy.textContent = "Select the text and copy"; }
-    };
-    li.append(el("pre", { textContent: text }), copy);
-    $("list").prepend(li);
+  let lastDay = "";
+  function show(item) {
+    if (day(item.time) !== lastDay) {
+      lastDay = day(item.time);
+      $("list").append(el("li", { className: "day", textContent: lastDay }));
+    }
+    const li = el("li", { className: "msg " + item.dir });
+    const meta = el("div", { className: "meta" });
+    // Saved and previewed under a safe type, whichever side it came from
+    const blob = item.kind === "text" ? new Blob([item.text], { type: "text/plain" }) : item.blob && new Blob([item.blob], { type: kindOf(item.type) });
+    const url = blob ? URL.createObjectURL(blob) : "";
+    if (item.kind === "text") {
+      li.append(el("pre", { textContent: item.text }));
+      action(meta, "Copy", (b) => copy(b, () => navigator.clipboard.writeText(item.text)));
+    } else {
+      if (url && isPicture(item.type)) li.append(el("img", { src: url, alt: item.name }));
+      li.append(el("b", { textContent: item.name }), el("small", { textContent: sizeOf(item.blob ? item.blob.size : item.size || 0) }));
+      // a clipboard can hold a picture, not any other file
+      if (url && isPicture(item.type) && window.ClipboardItem) action(meta, "Copy", (b) => copy(b, () => navigator.clipboard.write([new ClipboardItem({ "image/png": asPng(blob) })])));
+    }
+    if (url) action(meta, "Save", () => el("a", { href: url, download: item.kind === "text" ? "message-" + item.time + ".txt" : item.name }).click());
+    action(meta, "Delete", (b) => {
+      if (b.textContent === "Delete") {
+        b.textContent = "Tap again to delete";
+        setTimeout(() => { b.textContent = "Delete"; }, 3000);
+      } else remove(item);
+    });
+    const state = el("span");
+    li.append(meta, state);
+    state.className = "when";
+    $("list").append(li);
+    views.set(item, { li, state, url });
+    label(item);
+    $("empty").hidden = true;
+    $("clear").hidden = false;
+    $("chat").scrollTop = $("chat").scrollHeight;
   }
 
-  function addFile({ name, type, data }) {
-    name = String(name || "file");
-    // Only plain images are previewed. Everything else is saved as raw bytes,
-    // so a received HTML or SVG file can never run inside the extension.
-    const preview = /^image\/(png|jpeg|gif|webp)$/.test(type);
-    const blob = new Blob([data], { type: preview ? type : "application/octet-stream" });
-    const url = URL.createObjectURL(blob);
-    const li = el("li");
-    if (preview) li.append(el("img", { src: url, alt: name }));
-    li.append(el("small", { textContent: `${name} · ${(blob.size / 1048576).toFixed(2)} MB` }));
-    const save = el("button", { textContent: "Save", className: "main" });
-    save.onclick = () => el("a", { href: url, download: name }).click();
-    li.append(save);
-    $("list").prepend(li);
+  function action(row, name, run) {
+    const b = el("button", { type: "button", textContent: name });
+    b.onclick = () => run(b);
+    row.append(b);
   }
 
-  $("sendText").onclick = () => {
+  async function copy(button, write) {
+    try { await write(); button.textContent = "Copied"; }
+    catch { button.textContent = "Couldn't copy"; }
+    setTimeout(() => { button.textContent = "Copy"; }, 2000);
+  }
+
+  async function asPng(blob) {
+    if (blob.type === "image/png") return blob;
+    const picture = await createImageBitmap(blob);
+    const canvas = el("canvas", { width: picture.width, height: picture.height });
+    canvas.getContext("2d").drawImage(picture, 0, 0);
+    return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("no picture"))), "image/png"));
+  }
+
+  // Removes it from this device only
+  function remove(item) {
+    const v = views.get(item);
+    if (!v) return;
+    item.gone = true;
+    views.delete(item);
+    v.li.remove();
+    if (v.url) URL.revokeObjectURL(v.url);
+    item.saved.then((copy) => copy && H.remove(copy.id)).catch(() => {});
+    for (const head of $("list").querySelectorAll(".day")) {
+      if (!head.nextElementSibling || head.nextElementSibling.matches(".day")) head.remove();
+    }
+    const last = [...views.keys()].pop();
+    lastDay = last ? day(last.time) : "";
+    $("empty").hidden = !!last;
+    $("clear").hidden = !last;
+  }
+
+  function label(item) {
+    const v = views.get(item);
+    if (!v) return;
+    const words = item.dir === "out" ? { sending: "Sending…", sent: "Delivered", failed: "Not delivered" }[item.state] : "";
+    v.state.textContent = clock(item.time) + (words ? " · " + words : "");
+  }
+
+  // Shown at once; storing follows, so a full or blocked store never holds up a transfer
+  function keep(item) {
+    item.time = Date.now();
+    show(item);
+    const copy = { ...item };
+    item.blob = copy.blob;
+    item.saved = H.add(copy).then(() => copy).catch(() => null);
+    return item;
+  }
+
+  function update(item, state) {
+    item.state = state;
+    label(item);
+    item.saved.then((copy) => { if (copy && !item.gone) { copy.state = state; return H.put(copy); } }).catch(() => {});
+  }
+
+  function deliver(text) {
+    conn.send({ kind: "text", text });
+    waiting.push(keep({ dir: "out", kind: "text", text, state: "sending" }));
+    say("Sending…");
+  }
+
+  function sendText() {
     const text = $("text").value;
     if (!text.trim() || !conn) return;
-    busy++; say("Sending…");
-    conn.send({ kind: "text", text });
+    deliver(text);
     $("text").value = "";
-  };
+    grow();
+  }
 
-  $("file").onchange = async (e) => {
-    const files = [...e.target.files];
-    e.target.value = "";
+  async function sendFiles(files) {
     for (const f of files) {
       if (f.size > MAX) { say(f.name + " is over 100 MB"); continue; }
       const data = await f.arrayBuffer();
       if (!conn) { say("Not connected. " + f.name + " was not sent."); return; }
-      busy++; say("Sending " + f.name + "…");
       conn.send({ kind: "file", name: f.name, type: f.type, data });
+      waiting.push(keep({ dir: "out", kind: "file", name: f.name, type: f.type, blob: f, state: "sending" }));
+      say("Sending " + f.name + "…");
     }
+  }
+
+  const grow = () => { const t = $("text"); t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; };
+  $("composer").onsubmit = (e) => { e.preventDefault(); sendText(); };
+  $("text").oninput = grow;
+  // Enter sends on the computer; on the phone it starts a new line
+  $("text").onkeydown = (e) => { if (isPC && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); } };
+  for (const input of document.querySelectorAll("input[type=file]")) {
+    input.onchange = () => { const files = [...input.files]; input.value = ""; sendFiles(files); };
+  }
+  $("paste").onclick = async () => {
+    $("text").focus();
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text) { say("The clipboard has no text. To send a copied picture, press Ctrl+V."); return; }
+      $("text").setRangeText(text, $("text").selectionStart, $("text").selectionEnd, "end");
+      grow();
+    } catch { say(isPC ? "Press Ctrl+V to paste." : "Press and hold the message box to paste."); }
+  };
+  // Pasted or dropped files are sent like picked ones
+  document.addEventListener("paste", (e) => {
+    const files = [...(e.clipboardData?.files || [])];
+    if (files.length && conn) { e.preventDefault(); sendFiles(files); }
+  });
+  document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.toggle("over", !!conn); });
+  document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("over"); });
+  document.addEventListener("drop", (e) => {
+    e.preventDefault();
+    document.body.classList.remove("over");
+    if (conn) sendFiles([...(e.dataTransfer?.files || [])]);
+  });
+
+  // What the share menu handed over. It waits for a tap, because a web page could also post to the app.
+  async function showShared() {
+    const entries = await window.DropShare.all().catch(() => []);
+    $("shared").hidden = !entries.length;
+    $("sharedList").textContent = entries.map((e) => (e.file ? e.file.name + " · " + sizeOf(e.file.size) : e.text)).join("\n");
+  }
+  $("sharedSend").onclick = async () => {
+    if (!conn) return;
+    $("sharedSend").disabled = true;
+    const entries = await window.DropShare.all();
+    if (!conn) return;
+    await window.DropShare.clear();
+    $("shared").hidden = true;
+    for (const e of entries) if (e.text) deliver(e.text);
+    await sendFiles(entries.filter((e) => e.file).map((e) => e.file));
+  };
+  $("sharedDrop").onclick = () => window.DropShare.clear().then(showShared);
+
+  function installable() {
+    navigator.serviceWorker?.register("sw.js").catch(() => {});
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      $("install").hidden = false;
+      $("install").onclick = () => { $("install").hidden = true; e.prompt(); };
+    });
+    showShared();
+  }
+
+  $("clear").onclick = () => {
+    if (!window.confirm("Clear the history on this device? Received files you haven't saved will be lost.")) return;
+    H.clear().catch(() => {});
+    for (const v of views.values()) if (v.url) URL.revokeObjectURL(v.url);
+    views.clear();
+    lastDay = "";
+    $("list").textContent = "";
+    $("empty").hidden = false;
+    $("clear").hidden = true;
   };
 
   function showPairing() {
@@ -133,16 +315,37 @@
     // Markup comes from the QR library only, never from received data.
     $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
     $("copyLink").onclick = () => navigator.clipboard.writeText(link).then(() => say("Link copied"));
-    $("reset").onclick = () => { localStorage.removeItem("drop-id"); location.reload(); };
     $("pair").hidden = false;
+    $("chat").scrollTop = 0; // history sits below the code
   }
 
-  // Inside Sharpt the page follows the panel's light or dark theme
-  try { if (isPC) document.documentElement.dataset.theme = window.parent.document.documentElement.dataset.theme || ""; } catch { /* opened on its own */ }
+  // Inside Sharpt the page follows the panel's light or dark theme, also when it changes later
+  if (isPC) {
+    $("camera").hidden = true;
+    $("reset").hidden = false;
+    $("reset").onclick = () => { localStorage.removeItem("drop-id"); location.reload(); };
+    // (only inside a frame: watching its own element would set the value it watches, for ever)
+    if (window.parent !== window) try {
+      const host = window.parent.document.documentElement;
+      const follow = () => { document.documentElement.dataset.theme = host.dataset.theme || ""; };
+      new MutationObserver(follow).observe(host, { attributes: true, attributeFilter: ["data-theme"] });
+      follow();
+    } catch { /* opened on its own */ }
+  }
+  if (!isPC) installable();
   setReady(false);
   $("pair").hidden = true;
-  // Until the phone page is hosted and named in config.js, no code is shown: it would send the pairing id to someone else's address
-  if (isPC && (!/^https:\/\//.test(phonePage) || /YOUR-NAME/i.test(phonePage))) { say("Set up first: put your phone page's https address in drop/config.js."); $("composer").hidden = true; return; }
-  if (!isPC && !/^drop-[0-9a-f]{32}$/.test(hostId)) say("Scan the QR code shown in the side panel.");
-  else start();
+  // Earlier items first, then connect, so that new ones land after them
+  H.all().then((items) => {
+    for (const item of items) {
+      if (item.state === "sending") item.state = "failed";
+      item.saved = Promise.resolve(item);
+      show(item);
+    }
+  }).catch(() => {}).then(() => {
+    // Until the phone page is hosted and named in config.js, no code is shown: it would send the pairing id to someone else's address
+    if (isPC && (!/^https:\/\//.test(phonePage) || /YOUR-NAME/i.test(phonePage))) { say("Set up first: put your phone page's https address in drop/config.js."); $("composer").hidden = true; return; }
+    if (!isPC && !/^drop-[0-9a-f]{32}$/.test(hostId)) say("Scan the QR code shown in the side panel.");
+    else start();
+  });
 })();
