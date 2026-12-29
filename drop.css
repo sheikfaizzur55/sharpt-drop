@@ -9,6 +9,8 @@ header{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1p
 #dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--muted)}
 body.ready #dot{background:#35b56a}
 #status{flex:1;min-width:0;margin:0;color:var(--muted);font-size:13px}
+header.paired{flex-wrap:wrap;row-gap:0}
+#device{flex:0 0 100%;margin:0;padding:0 0 4px 16px;overflow:hidden;font-size:13px;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
 
 #chat{flex:1;min-height:0;overflow-y:auto;padding:12px}
 #pair{text-align:center;margin-bottom:12px}

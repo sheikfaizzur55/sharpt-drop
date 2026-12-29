@@ -4,6 +4,7 @@
   const MAX = 100 * 1024 * 1024; // files are held in memory
   const { phonePage, server } = window.DROP_CONFIG;
   const H = window.DropHistory;
+  const D = window.DropDevice;
 
   // Inside the extension this page is the receiver; on the web it is the phone.
   const isPC = location.protocol === "chrome-extension:";
@@ -38,6 +39,13 @@
     const note = { sharptDrop: type, kind: item.kind, name: String(item.kind === "file" ? item.name : item.text).replace(/\s+/g, " ").slice(0, 60) };
     if (window.parent !== window) window.parent.postMessage(note, location.origin);
     else window.dispatchEvent(new CustomEvent("sharpt-drop", { detail: note }));
+  }
+
+  // The connected phone's model, under the status on the computer. An older phone page doesn't send one
+  function showDevice(name) {
+    if (!isPC) return;
+    $("device").textContent = name;
+    $("device").hidden = !name;
   }
 
   function setReady(ready) {
@@ -129,15 +137,18 @@
       if (old && old !== c) old.close();
       clearTimeout(again);
       setReady(true);
+      showDevice("");
+      if (!isPC) D.name(navigator).then((device) => { if (device && c === conn) c.send({ kind: "hello", device }); }).catch(() => {});
       if (isPC) localStorage.setItem("drop-paired", "1"); // next time, listen as soon as Sharpt opens
       say(isPC ? "Phone connected" : "Connected to your PC");
       flush();
     });
-    c.on("data", receive);
+    c.on("data", (msg) => { if (msg?.kind === "hello") { if (c === conn) showDevice(D.clean(msg.device)); } else receive(msg); });
     c.on("close", () => {
       if (conn !== c) return;
       conn = null;
       setReady(false);
+      showDevice("");
       waiting.length = 0;
       for (const item of views.keys()) if (item.state === "sending") update(item, "failed");
       say(isPC ? "Phone disconnected. Waiting…" : "Disconnected. Reconnecting…");
@@ -409,7 +420,7 @@
   function showPairing() {
     if (conn) return;
     // the number makes a phone fetch the page again instead of showing a saved older one; raise it with index.html's
-    const link = phonePage + "?v=5#" + hostId;
+    const link = phonePage + "?v=6#" + hostId;
     const qr = qrcode(0, "M");
     qr.addData(link);
     qr.make();
