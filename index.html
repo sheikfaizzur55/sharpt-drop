@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phone to PC Drop</title>
+<link rel="stylesheet" href="drop.css">
+</head>
+<body>
+<p id="status" role="status">Starting…</p>
+
+<section id="pair" hidden>
+  <p>Scan with your phone camera</p>
+  <div id="qr"></div>
+  <button id="copyLink">Copy phone link</button>
+  <button id="reset" class="quiet">New code</button>
+</section>
+
+<section id="composer">
+  <textarea id="text" aria-label="Text or link" placeholder="Write or paste…"></textarea>
+  <div class="row">
+    <button id="sendText" class="main" disabled>Send text</button>
+    <label class="btn">Add files<input type="file" id="file" multiple disabled></label>
+  </div>
+</section>
+
+<ul id="list"></ul>
+
+<script src="config.js"></script>
+<script src="peerjs.min.js"></script>
+<script src="qrcode.js"></script>
+<script src="drop.js"></script>
+</body>
+</html>
