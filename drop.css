@@ -19,6 +19,12 @@ body.ready #dot{background:#35b56a}
 #shared p{margin:0 0 10px;white-space:pre-line;overflow-wrap:anywhere;max-height:120px;overflow:auto}
 #shared button,header #install{min-height:40px;margin-right:6px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
 #shared #sharedSend{border-color:var(--accent);background:var(--accent);color:var(--on)}
+#offline{margin:8px 12px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
+#offline p{margin:0 0 10px}
+#offline button,#scanner button{min-height:44px;margin-right:6px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
+#offline #scan{border-color:var(--accent);background:var(--accent);color:var(--on)}
+#scanner{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;background:var(--bg)}
+#scanner video{width:100%;max-width:420px;aspect-ratio:1;object-fit:cover;border-radius:16px;background:#000}
 #empty{margin:24px 12px;text-align:center;color:var(--muted)}
 #list{display:flex;flex-direction:column;gap:8px;list-style:none;margin:0;padding:0}
 .day{align-self:center;color:var(--muted);font-size:12px}

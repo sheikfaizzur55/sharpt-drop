@@ -31,6 +31,7 @@
 
   function setReady(ready) {
     $("sharedSend").disabled = !ready;
+    if (!isPC) $("offline").hidden = ready;
     $("sendText").disabled = !ready;
     for (const input of document.querySelectorAll("input[type=file]")) {
       input.disabled = !ready;
@@ -58,7 +59,8 @@
 
     peer.on("disconnected", () => { if (!peer.destroyed) setTimeout(() => peer.disconnected && !peer.destroyed && peer.reconnect(), 2000); });
     peer.on("error", (err) => {
-      if (err.type === "peer-unavailable") say("PC not found. Open Drop in the side panel, then reload this page.");
+      if (err.type === "peer-unavailable") say("Computer not found. Open it there, then tap Retry.");
+      else if (["server-error", "network", "socket-error", "socket-closed"].includes(err.type)) say(isPC ? "Can't reach the pairing server. Check the internet connection." : "Can't reach the pairing server. Check your internet, then tap Retry.");
       else if (err.type === "unavailable-id") say("Drop is already open in another window. Close it there and reopen this.");
       else say("Connection problem: " + err.type);
     });
@@ -285,6 +287,39 @@
   };
   $("sharedDrop").onclick = () => window.DropShare.clear().then(showShared);
 
+  // Scanning from inside the app, so there is no need to leave for the camera
+  let camera = null;
+  function stopScan() {
+    camera?.getTracks().forEach((t) => t.stop());
+    camera = null;
+    $("scanner").hidden = true;
+  }
+  async function scan() {
+    if (!window.BarcodeDetector || !navigator.mediaDevices?.getUserMedia) { say("This browser can't scan. Use your phone's camera instead."); return; }
+    try {
+      camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      $("scanner").hidden = false;
+      $("video").srcObject = camera;
+      await $("video").play();
+      const reader = new window.BarcodeDetector({ formats: ["qr_code"] });
+      while (camera) {
+        const found = await reader.detect($("video")).catch(() => []);
+        const id = found.map((c) => /^https:\/\/[^#]+#(drop-[0-9a-f]{32})$/.exec(c.rawValue)).find(Boolean)?.[1];
+        if (id) {
+          stopScan();
+          localStorage.setItem("drop-host", id);
+          history.replaceState(null, "", "#" + id);
+          location.reload();
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    } catch {
+      stopScan();
+      say("Camera not available. Allow camera access, or use your phone's camera.");
+    }
+  }
+
   function installable() {
     navigator.serviceWorker?.register("sw.js").catch(() => {});
     window.addEventListener("beforeinstallprompt", (e) => {
@@ -292,6 +327,9 @@
       $("install").hidden = false;
       $("install").onclick = () => { $("install").hidden = true; e.prompt(); };
     });
+    $("scan").onclick = scan;
+    $("scanClose").onclick = stopScan;
+    $("retry").onclick = () => location.reload();
     showShared();
   }
 
@@ -308,7 +346,8 @@
 
   function showPairing() {
     if (conn) return;
-    const link = phonePage + "#" + hostId;
+    // the number makes a phone fetch the page again instead of showing a saved older one; raise it with index.html's
+    const link = phonePage + "?v=5#" + hostId;
     const qr = qrcode(0, "M");
     qr.addData(link);
     qr.make();

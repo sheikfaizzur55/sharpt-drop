@@ -7,7 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#1c1c1c">
-<link rel="stylesheet" href="drop.css?v=4">
+<link rel="stylesheet" href="drop.css?v=5">
 </head>
 <body>
 <header>
@@ -23,6 +23,17 @@
     <button type="button" id="sharedSend" disabled>Send to computer</button>
     <button type="button" id="sharedDrop">Discard</button>
   </section>
+
+<section id="offline" hidden>
+  <p>Not connected. On your computer, open Sharpt, then Tools, Phone.</p>
+  <button type="button" id="scan">Scan QR code</button>
+  <button type="button" id="retry">Retry</button>
+</section>
+<div id="scanner" hidden>
+  <video id="video" playsinline muted></video>
+  <p>Point at the QR code on your computer</p>
+  <button type="button" id="scanClose">Cancel</button>
+</div>
 
 <main id="chat">
   <section id="pair" hidden>
@@ -61,11 +72,11 @@
   </div>
 </form>
 
-<script src="config.js?v=4"></script>
+<script src="config.js?v=5"></script>
 <script src="peerjs.min.js"></script>
 <script src="qrcode.js"></script>
-<script src="history.js?v=4"></script>
-<script src="share-store.js?v=4"></script>
-<script src="drop.js?v=4"></script>
+<script src="history.js?v=5"></script>
+<script src="share-store.js?v=5"></script>
+<script src="drop.js?v=5"></script>
 </body>
 </html>
