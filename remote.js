@@ -10,6 +10,10 @@
     home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
     lib: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
     drop: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+    up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    fresh: '<path d="M12 5v14M5 12h14"/>',
     globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
     spark: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
     pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
@@ -24,15 +28,20 @@
     grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>'
   };
 
+  // A row that ends in ": " waits for the person's words; the others are sent at once
   const CATS = [
-    { id: "write", label: "Write", icon: "pen", rows: [["Polish a rough message", "Polish this message: "], ["Reply to an email", "Reply to this email: "], ["Make it shorter & formal", "Make this shorter and more formal: "], ["Proofread my text", "Proofread this: "]] },
+    { id: "write", label: "Write", icon: "pen", rows: [["Polish a rough message", "Polish this message: "], ["Reply to an email", "Reply to this email: "], ["Make it shorter and formal", "Make this shorter and more formal: "], ["Proofread my text", "Proofread this: "]] },
+    { id: "plan", label: "Plan", icon: "compass", rows: [["Plan the steps", "Plan the steps to: "], ["Pros and cons", "List pros and cons of: "], ["Prioritise a list", "Prioritise this list: "], ["Plan a goal for the PC agent", "__PLAN__"]] },
+    { id: "learn", label: "Learn", icon: "cap", rows: [["Explain simply", "Explain this simply: "], ["Get 5 key points", "Give me 5 key points of this: "], ["Quiz me", "Quiz me with 5 questions on: "], ["Find the next actions", "What should I do next from this: "]] },
     { id: "create", label: "Create", icon: "spark", rows: [["Turn an idea into a prompt", "Turn this idea into an AI prompt: "], ["Image prompt", "Write an image prompt for: "], ["Social post", "Write a social post about: "], ["Design brief", "Write a short design brief for: "]] },
-    { id: "plan", label: "Plan", icon: "compass", rows: [["Plan the steps", "Plan the steps to: "], ["Pros and cons", "List pros and cons of: "], ["Prioritise a list", "Prioritise this list: "]] },
-    { id: "learn", label: "Learn", icon: "cap", rows: [["Explain simply", "Explain this simply: "], ["Quiz me on this", "Quiz me on this with 5 questions: "], ["Define a term", "Define this term simply: "]] },
-    { id: "understand", label: "Understand", icon: "bulb", rows: [["5 key points", "Give me 5 key points of this: "], ["Explain like I am new", "Explain this like I am new to it: "], ["Next actions", "What should I do next from this: "]] },
-    { id: "code", label: "Code", icon: "code", rows: [["Explain this code", "Explain this code simply: "], ["Write a snippet", "Write a snippet that: "], ["Fix or review code", "Fix or review this code: "]] },
-    { id: "more", label: "PC tools", icon: "layers", rows: [["Summarise open PC tab", "__TAB__:Summarise the page open on my PC in clear key points."], ["Draft reply for PC email", "__TAB__:Draft a concise, polite reply to the email open on my PC."], ["Summarise open YouTube video", "__TAB__:Summarise the YouTube video open on my PC with key takeaways."]] }
+    { id: "code", label: "Code", icon: "code", rows: [["Explain this code", "Explain this code simply: "], ["Write a snippet", "Write a snippet that: "], ["Fix or review code", "Fix or review this code: "]] }
   ];
+  const PAGE = {
+    page: { name: "page", icon: "globe", rows: [["Summarise this page", "Summarise this page in clear bullet points."], ["Give me the key points", "List the 5 most important points from this page."], ["Turn it into social posts", "Turn this page into a short LinkedIn post and an X post."]] },
+    mail: { name: "email", icon: "mail", rows: [["Draft a reply", "Draft a clear, polite reply to this email."], ["Summarise this email", "Summarise this email: what the sender wants, key details and next steps."], ["List decisions and actions", "List every decision, date and action in this email."]] },
+    video: { name: "video", icon: "video", rows: [["Summarise this video", "Summarise this video with key takeaways and timestamps."], ["Explain the key ideas", "Explain the main ideas in this video simply."], ["Suggest related topics", "Based on this video, suggest 5 related topics to explore next."]] }
+  };
+  const TWEAKS = [["Shorter", "Make it shorter."], ["Simpler", "Say it in simpler words."], ["More formal", "Make it more formal."], ["More detail", "Add more detail."]];
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const svg = (name) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = ICONS[name] || ICONS.spark; return s; };
@@ -43,16 +52,19 @@
     clearTimeout(toast._tm); toast._tm = setTimeout(() => t.classList.remove("open"), 3000);
   };
 
-  let activeTab = "drop"; // starts on Drop if unpaired; switches to Home smoothly once user taps
-  let homeSub = "auto"; // 'auto' | 'page' | 'start' | 'all'
+  let activeTab = "drop";
   let allCat = "write";
   let pcStatus = null;
-  let useTab = false;
-  let askBusy = false;
-  let reply = null; // { text, engine }
-  let planResult = null; // { steps, leftOut }
-  let homeError = "";
-  let draftPrompt = "";
+  let useTab = false; // "This page": the page open on the PC goes along with every message while on
+  let mode = null; // what the next message is for: { type: "skill", id, title } or { type: "plan" }
+
+  // The chat with the PC. Kept on this phone only, until New chat or Settings > Clear
+  const CHAT_KEY = "sharpt-home-chat";
+  const KEEP = 40;
+  let thread = []; // { role: "user"|"assistant"|"error", text, note, req }
+  try { thread = (JSON.parse(localStorage.getItem(CHAT_KEY)) || []).filter((m) => m && typeof m.text === "string"); } catch { /* start empty */ }
+  const keepThread = () => { try { if (thread.length) localStorage.setItem(CHAT_KEY, JSON.stringify(thread.slice(-KEEP))); else localStorage.removeItem(CHAT_KEY); } catch { /* full or blocked: the chat still works */ } };
+  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.sharptCleared) newChat(); });
 
   let libGroup = "all";
   let libQuery = "";
@@ -71,202 +83,216 @@
   function setTab(name) {
     activeTab = name;
     document.body.dataset.rtab = name;
+    try { localStorage.setItem("sharpt-tab", name); } catch { /* not kept */ }
     navBtns.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.rtab === name)));
-    if (name === "home") { renderHome(); refreshStatus(); }
+    if (name === "home") { paintHome(); refreshStatus(); }
     if (name === "library") { renderLibrary(); refreshLibrary(); }
   }
   navBtns.forEach((b) => b.addEventListener("click", () => setTab(b.dataset.rtab)));
 
   async function refreshStatus() {
     if (!client.isConnected()) return;
-    try {
-      pcStatus = await client.call("status", {}, 12000);
-      // redrawing replaces the box being typed in, which closes the keyboard: the new status shows with the next redraw
-      if (!homePane.contains(document.activeElement) || document.activeElement.tagName !== "TEXTAREA") renderHome();
-    }
+    try { pcStatus = await client.call("status", {}, 12000); if (activeTab === "home") paintHome(); }
     catch (e) { /* keep old status */ }
   }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && activeTab === "home") refreshStatus(); });
 
-  async function runAsk(promptText, forceTab) {
-    const p = String(promptText || draftPrompt || "").trim();
-    if (!p || askBusy) return;
-    askBusy = true; homeError = ""; reply = null; planResult = null;
-    renderHome();
-    try {
-      const res = await client.call("ask", { prompt: p, useTab: forceTab != null ? forceTab : useTab }, 120000);
-      reply = res;
-    } catch (err) {
-      homeError = (err && err.message) || "Could not reach Sharpt PC.";
-    } finally {
-      askBusy = false;
-      renderHome();
-    }
+  // ---------- Home: a chat with Sharpt on the PC ----------
+  let job = null; // the question being answered; a new object each time, so a stopped or late answer is ignored
+  const engineName = () => ({ ondevice: "On-device AI", gemini: "Google Gemini", groq: "Groq", openrouter: "OpenRouter", ollama: "Ollama", lmstudio: "LM Studio", localcustom: "Local server" })[pcStatus && pcStatus.engine] || "";
+  const pageKind = () => { const t = pcStatus && pcStatus.activeTab; return t ? PAGE[t.kind] || PAGE.page : null; };
+
+  // Built once. Redrawing the box while someone types would close the keyboard and lose their place
+  const log = el("div", "h-log"); log.setAttribute("role", "log"); log.setAttribute("aria-label", "Chat with Sharpt on your PC");
+  const form = el("form", "h-form");
+  const chips = el("div", "h-chips");
+  const box = el("textarea"); box.rows = 1; box.placeholder = "Ask Sharpt…"; box.setAttribute("aria-label", "Message to Sharpt on your PC");
+  const go = el("button", "send"); go.type = "submit";
+  const bar = el("div", "bar"); bar.append(box, go);
+  form.append(chips, bar);
+  homePane.append(log, form);
+
+  const DRAFT_KEY = "sharpt-home-draft";
+  try { box.value = sessionStorage.getItem(DRAFT_KEY) || ""; } catch { /* no draft */ }
+  const grow = () => { box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight + 2, 140) + "px"; };
+  const paintGo = () => {
+    go.replaceChildren(svg(job ? "stop" : "up"));
+    go.setAttribute("aria-label", job ? "Stop" : "Send"); go.title = job ? "Stop" : "Send";
+    go.disabled = !job && (!client.isConnected() || !box.value.trim());
+  };
+  function setBox(text) {
+    box.value = text; try { sessionStorage.setItem(DRAFT_KEY, text); } catch { /* not kept */ }
+    grow(); paintGo();
   }
+  const fill = (text) => { setBox(text); box.focus(); box.setSelectionRange(text.length, text.length); };
+  box.addEventListener("input", () => setBox(box.value));
+  // Enter sends with a real keyboard; on a touch keyboard it starts a new line, like Drop
+  box.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); form.requestSubmit(); } });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (job) { stop(); return; }
+    const text = box.value.trim();
+    if (!text || !client.isConnected()) return;
+    setBox("");
+    send({ text, useTab: useTab && !!pageKind(), mode });
+    if (mode && mode.type === "plan") mode = null; // a skill stays on: it often asks for details first
+    paintChips();
+  });
 
-  async function runGoalPlan() {
-    const g = draftPrompt.trim();
-    if (!g || askBusy) return;
-    askBusy = true; homeError = ""; reply = null; planResult = null;
-    renderHome();
-    try {
-      planResult = await client.call("agent_plan", { goal: g }, 120000);
-    } catch (err) {
-      homeError = (err && err.message) || "Could not plan goal on PC.";
-    } finally {
-      askBusy = false;
-      renderHome();
-    }
+  function newChat() {
+    if (job) stop();
+    thread = []; mode = null; useTab = false; keepThread(); paintHome();
   }
+  function stop() { if (!job) return; job = null; client.call("ask_stop", {}, 5000).catch(() => {}); paintHome(); }
 
-  function renderHome() {
-    homePane.replaceChildren();
-    const online = client.isConnected();
-    const banner = el("div", "r-banner" + (online ? "" : " is-off"));
-    const bm = el("div", "r-banner-meta");
-    if (!online) {
-      bm.append(el("strong", null, "Not connected to Sharpt PC"), el("span", null, "Open Sharpt → Phone on PC, or tap Drop to pair."));
-      const go = el("button", "r-btn is-sm is-primary", "Connect"); go.type = "button";
-      go.onclick = () => setTab("drop");
-      banner.append(bm, go);
-      homePane.append(banner);
-      return;
+  // req: { text, useTab, mode }. again: the question is already in the chat
+  async function send(req, again) {
+    if (job) return;
+    if (!client.isConnected()) { toast("Not connected to your PC."); return; }
+    const mine = job = {};
+    // Only questions that got an answer count as what was said before
+    const history = [];
+    thread.forEach((m, i) => { if (m.role === "assistant" && thread[i - 1]?.role === "user") history.push({ role: "user", text: thread[i - 1].text }, { role: "assistant", text: m.text }); });
+    if (!again) {
+      const page = req.useTab && pcStatus && pcStatus.activeTab;
+      const note = req.mode ? (req.mode.type === "plan" ? "Plan a goal" : "Skill: " + req.mode.title) : page ? "With " + pageKind().name + ": " + page.title : "";
+      thread.push({ role: "user", text: req.text, note });
+      keepThread();
     }
-    const tab = pcStatus && pcStatus.activeTab;
-    bm.append(
-      el("strong", null, pcStatus ? (pcStatus.engine ? "PC ready · " + pcStatus.engine : "PC connected (set up AI engine)") : "Connected to Sharpt PC"),
-      el("span", null, tab ? "Open on PC: " + tab.title : "Ready to ask Sharpt on your PC")
-    );
-    const rf = el("button", "r-btn is-sm", "Refresh"); rf.type = "button"; rf.onclick = refreshStatus;
-    banner.append(bm, rf);
-    homePane.append(banner);
-
-    // Compact Home tabs matching PC
-    const hasPage = !!tab;
-    const cur = homeSub === "auto" ? (hasPage ? "page" : "start") : (homeSub === "page" && !hasPage ? "start" : homeSub);
-    const tabs = el("div", "r-tabs"); tabs.setAttribute("role", "tablist");
-    const addPill = (id, lbl, ic) => {
-      const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("role", "tab");
-      b.setAttribute("aria-selected", String(cur === id));
-      b.append(svg(ic), el("span", null, lbl));
-      b.onclick = () => { homeSub = id; renderHome(); };
-      tabs.append(b);
-    };
-    if (hasPage) addPill("page", tab.kind === "video" ? "This video" : tab.kind === "mail" ? "This email" : "This page", tab.kind === "video" ? "video" : tab.kind === "mail" ? "mail" : "globe");
-    addPill("start", "Start", "spark");
-    addPill("all", "All", "grid");
-    homePane.append(tabs);
-
-    // Active tab card
-    const card = el("div", "r-card");
-    const addRow = (icon, label, fn) => {
-      const b = el("button", "r-row"); b.type = "button";
-      b.append(svg(icon), el("span", null, label));
-      b.onclick = fn; card.append(b);
-    };
-    if (cur === "page" && tab) {
-      const hdr = el("div", "r-head-lbl", tab.kind === "video" ? "YouTube on PC" : tab.kind === "mail" ? "Email on PC" : "Page on PC");
-      card.append(hdr);
-      if (tab.kind === "video") {
-        addRow("file", "Summarise this video", () => runAsk("Summarise the YouTube video open on my PC with key takeaways and timestamps.", true));
-        addRow("video", "Recommend related topics", () => runAsk("Based on the YouTube video open on my PC, recommend 5 related topics to explore next.", true));
-        addRow("bulb", "Explain key ideas simply", () => runAsk("Explain the main ideas in this YouTube video simply.", true));
-      } else if (tab.kind === "mail") {
-        addRow("file", "Summarise this email", () => runAsk("Summarise the email open on my PC: sender intent, key details, and next steps.", true));
-        addRow("mail", "Draft a reply", () => runAsk("Draft a clear, polite reply to the email open on my PC.", true));
-        addRow("compass", "List decisions & actions", () => runAsk("List every decision, date, and action item in the email open on my PC.", true));
+    paintHome(true);
+    let out;
+    try {
+      if (req.mode && req.mode.type === "plan") {
+        const plan = await client.call("agent_plan", { goal: req.text }, 180000);
+        const steps = (plan.steps || []).map((s, i) => (i + 1) + ". " + s.label + (s.instruction ? ": " + s.instruction : "") + (s.risk === "approve" ? " (asks you on the PC first)" : ""));
+        out = { role: "assistant", text: steps.join("\n") + (plan.leftOut && plan.leftOut.length ? "\n\nLeft out: " + plan.leftOut.join("; ") : "") };
       } else {
-        addRow("file", "Summarise this page", () => runAsk("Summarise the page open on my PC in clear bullet points.", true));
-        addRow("bulb", "Give me key points", () => runAsk("List the 5 most important points from the page open on my PC.", true));
-        addRow("spark", "Turn into social posts", () => runAsk("Turn the page open on my PC into a short LinkedIn and X post.", true));
+        const res = await client.call("ask", { prompt: req.text, useTab: !!req.useTab, history: history.slice(-12), skillId: req.mode ? req.mode.id : undefined }, 180000);
+        out = { role: "assistant", text: res.text };
       }
-    } else if (cur === "all") {
-      const bar = el("div", "r-cat-tabs");
-      CATS.forEach((c) => {
-        const b = el("button", "r-cat-tab"); b.type = "button"; b.title = c.label; b.setAttribute("aria-label", c.label);
-        b.setAttribute("aria-selected", String(allCat === c.id));
-        b.append(svg(c.icon));
-        b.onclick = () => { allCat = c.id; renderHome(); };
-        bar.append(b);
-      });
-      card.append(bar);
-      const cat = CATS.find((c) => c.id === allCat) || CATS[0];
-      card.append(el("div", "r-head-lbl", cat.label));
-      cat.rows.forEach(([label, prompt]) => {
-        addRow(cat.icon, label, () => {
-          if (prompt.startsWith("__TAB__:")) runAsk(prompt.slice(8), true);
-          else { draftPrompt = prompt; renderHome(); homePane.querySelector(".r-textarea")?.focus(); }
-        });
-      });
-    } else {
-      card.append(el("div", "r-head-lbl", "Quick start"));
-      addRow("pen", "Polish a rough message", () => { draftPrompt = "Polish this message: "; renderHome(); homePane.querySelector(".r-textarea")?.focus(); });
-      addRow("spark", "Turn an idea into a prompt", () => { draftPrompt = "Turn this idea into an AI prompt: "; renderHome(); homePane.querySelector(".r-textarea")?.focus(); });
-      addRow("compass", "Plan the steps", () => { draftPrompt = "Plan the steps to: "; renderHome(); homePane.querySelector(".r-textarea")?.focus(); });
-      addRow("code", "Write or fix code", () => { draftPrompt = "Help me with this code: "; renderHome(); homePane.querySelector(".r-textarea")?.focus(); });
+    } catch (err) {
+      out = { role: "error", text: (err && err.message) || "Couldn't reach Sharpt on your PC.", req };
     }
-    homePane.append(card);
-
-    // Ask PC Composer
-    const box = el("div", "r-card"); const pad = el("div", "r-pad");
-    const ta = el("textarea", "r-textarea");
-    ta.placeholder = "Ask Sharpt on your PC…";
-    ta.value = draftPrompt;
-    ta.oninput = () => { draftPrompt = ta.value; };
-    const acts = el("div", "r-actions");
-    const tabPill = el("button", "r-pill", "Include PC tab"); tabPill.type = "button";
-    tabPill.setAttribute("aria-pressed", String(useTab));
-    tabPill.onclick = () => { useTab = !useTab; tabPill.setAttribute("aria-pressed", String(useTab)); };
-    const askBtn = el("button", "r-btn is-primary", askBusy ? "Working on PC…" : "Ask PC"); askBtn.type = "button";
-    askBtn.disabled = askBusy;
-    askBtn.onclick = () => runAsk(ta.value);
-    const planBtn = el("button", "r-btn", "Plan goal"); planBtn.type = "button";
-    planBtn.disabled = askBusy;
-    planBtn.onclick = runGoalPlan;
-    acts.append(askBtn, planBtn, tabPill);
-    pad.append(ta, acts);
-    box.append(pad);
-    homePane.append(box);
-
-    if (homeError) {
-      const er = el("div", "r-banner is-off"); er.append(el("span", null, homeError)); homePane.append(er);
-    }
-
-    if (planResult) {
-      const pc = el("div", "r-card");
-      pc.append(el("div", "r-head-lbl", "Goal Agent Plan"));
-      (planResult.steps || []).forEach((s) => {
-        const row = el("div", "r-row");
-        const meta = el("div", "r-row-meta");
-        meta.append(el("strong", null, s.label), el("span", null, s.instruction || ""));
-        const badge = el("span", "r-badge" + (s.risk === "approve" ? " is-ok" : ""), s.risk === "approve" ? "Needs OK on PC" : "Auto");
-        row.append(meta, badge);
-        pc.append(row);
-      });
-      if (planResult.leftOut && planResult.leftOut.length) {
-        const p = el("div", "r-pad"); p.append(el("span", null, "Left out: " + planResult.leftOut.join("; "))); pc.append(p);
-      }
-      homePane.append(pc);
-    }
-
-    if (reply) {
-      const rc = el("div", "r-card"); const rp = el("div", "r-pad");
-      rp.append(el("div", "r-head-lbl", "Reply from PC" + (reply.engine ? " · " + reply.engine : "")));
-      rp.append(el("p", "r-reply", reply.text));
-      const ra = el("div", "r-actions");
-      const cpy = el("button", "r-btn is-sm", "Copy"); cpy.type = "button";
-      cpy.onclick = () => navigator.clipboard.writeText(reply.text).then(() => toast("Copied"));
-      const sav = el("button", "r-btn is-sm", "Save to Library"); sav.type = "button";
-      sav.onclick = async () => {
-        try { await client.call("library_save", { title: draftPrompt.slice(0, 60) || "From Sharpt phone", text: reply.text }); toast("Saved to PC Library"); }
-        catch (e) { toast(e.message); }
-      };
-      const snd = el("button", "r-btn is-sm", "Send to Drop"); snd.type = "button";
-      snd.onclick = () => { client.sendText(reply.text); toast("Sent to Drop"); };
-      ra.append(cpy, sav, snd);
-      rp.append(ra); rc.append(rp);
-      homePane.append(rc);
-    }
+    if (job !== mine) return;
+    job = null;
+    thread.push(out);
+    keepThread(); paintHome(true);
   }
+  function retry(m) { thread = thread.filter((x) => x !== m); send(m.req, true); }
+
+  const small = (text, fn) => { const b = el("button", null, text); b.type = "button"; b.onclick = fn; return b; };
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); toast("Copied"); } catch { toast("Couldn't copy. Press and hold the text instead."); }
+  }
+  function bubble(m, i) {
+    const n = el("div", "msg" + (m.role === "user" ? " out" : m.role === "error" ? " h-error" : ""));
+    if (m.note) n.append(el("small", null, m.note));
+    n.append(el("p", "h-text", m.text));
+    const acts = el("div", "meta");
+    if (m.role === "assistant") {
+      acts.append(small("Copy", () => copy(m.text)), small("Save", async () => {
+        const asked = thread[i - 1] ? thread[i - 1].text : "";
+        try { await client.call("library_save", { title: asked.slice(0, 60) || "From my phone", text: m.text }); toast("Saved to your PC Library"); }
+        catch (e) { toast(e.message); }
+      }), small("Send to Drop", () => { client.sendText(m.text); toast("Sent to Drop"); }));
+      n.append(acts);
+    } else if (m.role === "error" && m.req && i === thread.length - 1) { acts.append(small("Try again", () => retry(m))); n.append(acts); }
+    return n;
+  }
+
+  function starters() {
+    const wrap = el("div", "h-start");
+    wrap.append(el("h2", null, "What can I help with?"));
+    const eng = engineName();
+    if (pcStatus && !pcStatus.engine) wrap.append(el("p", "h-sub", "Set up an AI engine in Sharpt on your PC first."));
+    else wrap.append(el("p", "h-sub", eng ? "Answered by " + eng + " on your PC" : "Answered by Sharpt on your PC"));
+    const list = (icon, rows, pick) => {
+      const card = el("div", "r-card");
+      rows.forEach(([name, text]) => { const b = el("button", "r-row"); b.type = "button"; b.append(svg(icon), el("span", null, name)); b.onclick = () => pick(text); card.append(b); });
+      return card;
+    };
+    const page = pageKind();
+    if (page) {
+      wrap.append(el("div", "r-head-lbl h-lbl", "Open on your PC"), el("p", "h-page", pcStatus.activeTab.title));
+      wrap.append(list(page.icon, page.rows, (text) => { useTab = true; paintChips(); send({ text, useTab: true }); }));
+    }
+    const tabs = el("div", "r-tabs");
+    CATS.forEach((c) => {
+      const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("aria-pressed", String(allCat === c.id));
+      b.append(svg(c.icon), el("span", null, c.label));
+      b.onclick = () => { allCat = c.id; const x = tabs.scrollLeft; paintLog(); log.querySelector(".r-tabs").scrollLeft = x; };
+      tabs.append(b);
+    });
+    const cat = CATS.find((c) => c.id === allCat) || CATS[0];
+    wrap.append(tabs, list(cat.icon, cat.rows, (text) => {
+      if (text === "__PLAN__") { mode = { type: "plan" }; paintChips(); box.focus(); } else fill(text);
+    }));
+    return wrap;
+  }
+
+  function paintLog(toEnd) {
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80, was = log.scrollTop;
+    log.replaceChildren();
+    if (!client.isConnected()) {
+      const off = el("div", "r-banner is-off"), m = el("div", "r-banner-meta"), b = el("button", "r-btn is-sm is-primary", "Connect"); b.type = "button"; b.onclick = () => setTab("drop");
+      m.append(el("strong", null, "Not connected to your PC"), el("span", null, "On your PC, open Sharpt, then Phone."));
+      off.append(m, b); log.append(off);
+    }
+    if (!thread.length && !job) { if (client.isConnected()) log.append(starters()); log.scrollTop = was; return; }
+    thread.forEach((m, i) => log.append(bubble(m, i)));
+    if (job) {
+      const w = el("div", "msg h-wait"); w.setAttribute("aria-label", "Sharpt is working on it"); w.append(el("i"), el("i"), el("i")); log.append(w);
+    } else if (client.isConnected() && thread[thread.length - 1].role === "assistant") {
+      const t = el("div", "r-tabs h-tweaks");
+      TWEAKS.forEach(([name, text]) => { const b = el("button", "r-pill", name); b.type = "button"; b.onclick = () => send({ text }); t.append(b); });
+      log.append(t);
+    }
+    if (toEnd) { // a long answer is read from its start, so it stops at the question above it
+      const asked = [...log.querySelectorAll(".msg.out")].pop();
+      log.scrollTop = asked ? Math.min(asked.offsetTop - 8, log.scrollHeight) : log.scrollHeight;
+    } else log.scrollTop = near ? log.scrollHeight : was;
+  }
+
+  function paintChips() {
+    chips.replaceChildren();
+    if (thread.length || job) { const b = el("button", "r-pill"); b.type = "button"; b.append(svg("fresh"), el("span", null, "New chat")); b.onclick = newChat; chips.append(b); }
+    const page = pageKind();
+    if (page) {
+      const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("aria-pressed", String(useTab)); b.title = pcStatus.activeTab.title;
+      b.append(svg(page.icon), el("span", null, "This " + page.name)); b.onclick = () => { useTab = !useTab; paintChips(); };
+      chips.append(b);
+    }
+    if (mode) {
+      const name = mode.type === "plan" ? "Plan a goal" : mode.title;
+      const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("aria-pressed", "true"); b.setAttribute("aria-label", "Remove " + name);
+      b.append(svg(mode.type === "plan" ? "compass" : "spark"), el("span", null, name), svg("close")); b.onclick = () => { mode = null; paintChips(); };
+      chips.append(b);
+    } else if (!pcStatus || !pcStatus.counts || pcStatus.counts.skills) {
+      const b = el("button", "r-pill"); b.type = "button"; b.append(svg("spark"), el("span", null, "Skills")); b.onclick = pickSkill;
+      chips.append(b);
+    }
+    chips.hidden = !client.isConnected();
+    box.placeholder = mode ? (mode.type === "plan" ? "What do you want to get done?" : "Details for " + mode.title + "…") : useTab && page ? "Ask about this " + page.name + "…" : "Ask Sharpt…";
+  }
+  function useSkill(it) { mode = { type: "skill", id: it.id, title: it.title }; sheetBg.hidden = true; if (activeTab !== "home") setTab("home"); else paintChips(); box.focus(); }
+  async function pickSkill() {
+    sheet.replaceChildren(el("p", "r-empty", "Loading your skills…"));
+    sheetBg.hidden = false;
+    const head = el("div", "r-sheet-head"), x = el("button", "r-btn is-sm", "Close"); x.type = "button"; x.onclick = () => { sheetBg.hidden = true; };
+    head.append(el("h3", null, "Use a skill"), x);
+    let body;
+    try {
+      const items = (await client.call("library_list", { group: "skills" }, 15000)).items || [];
+      body = el("div", items.length ? "r-card" : "r-empty", items.length ? null : "No skills yet. Create one in Sharpt on your PC.");
+      items.forEach((it) => {
+        const b = el("button", "r-row"), m = el("div", "r-row-meta"); b.type = "button";
+        m.append(el("strong", null, it.title), el("span", null, String(it.preview || "").replace(/^When to use:\s*/i, ""))); b.append(svg("spark"), m); b.onclick = () => useSkill(it); body.append(b);
+      });
+    } catch (e) { body = el("p", "r-empty", e.message); }
+    sheet.replaceChildren(head, body);
+  }
+
+  function paintHome(toEnd) { paintLog(toEnd); paintChips(); paintGo(); grow(); }
 
   // ---------- Library ----------
   async function refreshLibrary() {
@@ -308,7 +334,7 @@
       }
       if (full.group === "prompts" || full.group === "skills") {
         const use = el("button", "r-btn is-sm is-primary", "Use in Home"); use.type = "button";
-        use.onclick = () => { draftPrompt = full.text || full.title; sheetBg.hidden = true; setTab("home"); };
+        use.onclick = () => { if (full.group === "skills") { useSkill(full); return; } sheetBg.hidden = true; setTab("home"); fill(full.text || full.title); };
         acts.append(use);
       }
       if (full.deletable) {
@@ -392,9 +418,12 @@
   }
 
   client.onConn((ready) => {
-    if (activeTab === "home") { renderHome(); if (ready) refreshStatus(); }
+    if (activeTab === "home") { paintHome(); if (ready) refreshStatus(); }
     if (activeTab === "library") { renderLibrary(); if (ready) refreshLibrary(); }
   });
 
-  setTab("drop");
+  // A paired phone opens where it was left, and a new one on Drop, where pairing starts
+  let first = "drop";
+  try { if (localStorage.getItem("drop-host")) first = localStorage.getItem("sharpt-tab") || "home"; } catch { /* Drop */ }
+  setTab(navBtns.some((b) => b.dataset.rtab === first) ? first : "drop");
 })();
