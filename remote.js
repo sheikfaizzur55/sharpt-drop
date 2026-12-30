@@ -41,7 +41,31 @@
     mail: { name: "email", icon: "mail", rows: [["Draft a reply", "Draft a clear, polite reply to this email."], ["Summarise this email", "Summarise this email: what the sender wants, key details and next steps."], ["List decisions and actions", "List every decision, date and action in this email."]] },
     video: { name: "video", icon: "video", rows: [["Summarise this video", "Summarise this video with key takeaways and timestamps."], ["Explain the key ideas", "Explain the main ideas in this video simply."], ["Suggest related topics", "Based on this video, suggest 5 related topics to explore next."]] }
   };
-  const TWEAKS = [["Shorter", "Make it shorter."], ["Simpler", "Say it in simpler words."], ["More formal", "Make it more formal."], ["More detail", "Add more detail."]];
+  // Context-aware follow-up chips matched to the actual result (not always writing tone tweaks!)
+  function smartFollowUps(question, answer) {
+    const q = String(question || "").toLowerCase();
+    const a = String(answer || "");
+    const al = a.toLowerCase();
+    const numLines = (a.match(/(?:^|\n)[^\n]{0,40}:\s*\d+(?:[.,]\d+)?%?(?:\b|$)/g) || []).length;
+    const hasPercent = /\b\d+(?:\.\d+)?%/.test(a);
+    const isPlan = /\b(plan|steps?|roadmap|checklist|timeline|milestone|strategy|how to)\b/.test(q) && /\n\s*(?:\d+\.|[-*•])/.test(a);
+    if (!isPlan && /\b(stats|metrics|kpi|dashboard|analytics|report|boards?|repos?|commits?|pull requests?|pipelines?|revenue|sales|work items?|members|last \d+ days)\b/.test(q + " " + al) && (numLines >= 2 || hasPercent)) {
+      return [["Key insights", "Highlight the top 3 insights and anything unusual in these numbers."], ["Risks & gaps", "Point out any missing metrics, risks, or bottlenecks in this data."], ["Next steps", "Suggest 3 concrete action items based on these stats."], ["Explain simply", "Explain what these numbers mean in plain words."]];
+    }
+    if (/```|\b(function|const |let |var |def |class |import |SELECT |error|exception|stack trace|debug|fix (?:this )?code|snippet|bug)\b/i.test(a) || /\b(code|bug|regex|sql|script|api|json|html|css|python|javascript)\b/.test(q)) {
+      return [["Explain it", "Explain how this works step by step."], ["Find bugs", "Check this for bugs, edge cases, or performance issues."], ["Add comments", "Add clear short comments to the code."], ["Simplify", "Show a cleaner, simpler version."]];
+    }
+    if (/\b(pros and cons|compare|vs\.?|versus|difference between|comparison)\b/.test(q) || (/\bpros\b/i.test(a) && /\bcons\b/i.test(a))) {
+      return [["Recommend one", "Based on this comparison, which option do you recommend and why?"], ["Add criteria", "Add 2 more useful criteria to compare."], ["Short summary", "Summarise the main takeaway in 2 lines."], ["Next steps", "What should I check next to decide?"]];
+    }
+    if (isPlan) {
+      return [["Add timeline", "Add a realistic timeline or effort estimate to each step."], ["Risks", "What could go wrong and how do I avoid it?"], ["Break down step 1", "Break step 1 into smaller actionable tasks."], ["Shorter", "Condense this into 5 crisp bullet points."]];
+    }
+    if (/\b(email|mail|reply|message|whatsapp|dm|slack|post|linkedin|tweet|caption|rewrite|polish|proofread|formal|polite|tone|translate|letter|subject line)\b/.test(q) || /^(?:hi |hello |dear |best regards|warm regards|thanks,)/im.test(a)) {
+      return [["Shorter", "Make it shorter and keep the key points."], ["More polite", "Rewrite it in a warmer, more polite tone."], ["More formal", "Make it more formal."], ["Simpler", "Say it in simpler words."]];
+    }
+    return [["Key takeaways", "List the 3 to 5 most important takeaways."], ["Give example", "Give a concrete, practical example."], ["Next steps", "What should I do next based on this?"], ["Go deeper", "Go deeper with more detail and context on the main points."]];
+  }
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const svg = (name) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = ICONS[name] || ICONS.spark; return s; };
@@ -55,7 +79,8 @@
   let activeTab = "drop";
   let allCat = "write";
   let pcStatus = null;
-  let useTab = false; // "This page": the page open on the PC goes along with every message while on
+  let useTab = false; // "This page": the page open on the PC (or a picked tab) goes along with every message while on
+  let selectedTab = null; // null = follow active PC tab; or { id, title, url, kind }
   let mode = null; // what the next message is for: { type: "skill", id, title } or { type: "plan" }
 
   // The chat with the PC. Kept on this phone only, until New chat or Settings > Clear
@@ -100,7 +125,11 @@
   // ---------- Home: a chat with Sharpt on the PC ----------
   let job = null; // the question being answered; a new object each time, so a stopped or late answer is ignored
   const engineName = () => ({ ondevice: "On-device AI", gemini: "Google Gemini", groq: "Groq", openrouter: "OpenRouter", ollama: "Ollama", lmstudio: "LM Studio", localcustom: "Local server" })[pcStatus && pcStatus.engine] || "";
-  const pageKind = () => { const t = pcStatus && pcStatus.activeTab; return t ? PAGE[t.kind] || PAGE.page : null; };
+  const pageKind = () => {
+    const t = selectedTab || (pcStatus && pcStatus.activeTab);
+    return t ? PAGE[t.kind] || PAGE.page : null;
+  };
+  const currentTabObj = () => selectedTab || (pcStatus && pcStatus.activeTab) || null;
 
   // Built once. Redrawing the box while someone types would close the keyboard and lose their place
   const log = el("div", "h-log"); log.setAttribute("role", "log"); log.setAttribute("aria-label", "Chat with Sharpt on your PC");
@@ -134,14 +163,14 @@
     const text = box.value.trim();
     if (!text || !client.isConnected()) return;
     setBox("");
-    send({ text, useTab: useTab && !!pageKind(), mode });
+    send({ text, useTab: useTab && !!pageKind(), tabId: selectedTab ? selectedTab.id : undefined, mode });
     if (mode && mode.type === "plan") mode = null; // a skill stays on: it often asks for details first
     paintChips();
   });
 
   function newChat() {
     if (job) stop();
-    thread = []; mode = null; useTab = false; keepThread(); paintHome();
+    thread = []; mode = null; useTab = false; selectedTab = null; keepThread(); paintHome();
   }
   function stop() { if (!job) return; job = null; client.call("ask_stop", {}, 5000).catch(() => {}); paintHome(); }
 
@@ -154,7 +183,7 @@
     const history = [];
     thread.forEach((m, i) => { if (m.role === "assistant" && thread[i - 1]?.role === "user") history.push({ role: "user", text: thread[i - 1].text }, { role: "assistant", text: m.text }); });
     if (!again) {
-      const page = req.useTab && pcStatus && pcStatus.activeTab;
+      const page = req.useTab && (selectedTab || (pcStatus && pcStatus.activeTab));
       const note = req.mode ? (req.mode.type === "plan" ? "Plan a goal" : "Skill: " + req.mode.title) : page ? "With " + pageKind().name + ": " + page.title : "";
       thread.push({ role: "user", text: req.text, note });
       keepThread();
@@ -167,8 +196,8 @@
         const steps = (plan.steps || []).map((s, i) => (i + 1) + ". " + s.label + (s.instruction ? ": " + s.instruction : "") + (s.risk === "approve" ? " (asks you on the PC first)" : ""));
         out = { role: "assistant", text: steps.join("\n") + (plan.leftOut && plan.leftOut.length ? "\n\nLeft out: " + plan.leftOut.join("; ") : "") };
       } else {
-        const res = await client.call("ask", { prompt: req.text, useTab: !!req.useTab, history: history.slice(-12), skillId: req.mode ? req.mode.id : undefined }, 180000);
-        out = { role: "assistant", text: res.text };
+        const res = await client.call("ask", { prompt: req.text, useTab: !!req.useTab, tabId: req.useTab ? (req.tabId || (selectedTab ? selectedTab.id : undefined)) : undefined, history: history.slice(-12), skillId: req.mode ? req.mode.id : undefined }, 180000);
+        out = { role: "assistant", text: res.text, followUps: Array.isArray(res.followUps) ? res.followUps : undefined };
       }
     } catch (err) {
       out = { role: "error", text: (err && err.message) || "Couldn't reach Sharpt on your PC.", req };
@@ -211,10 +240,10 @@
       rows.forEach(([name, text]) => { const b = el("button", "r-row"); b.type = "button"; b.append(svg(icon), el("span", null, name)); b.onclick = () => pick(text); card.append(b); });
       return card;
     };
-    const page = pageKind();
-    if (page) {
-      wrap.append(el("div", "r-head-lbl h-lbl", "Open on your PC"), el("p", "h-page", pcStatus.activeTab.title));
-      wrap.append(list(page.icon, page.rows, (text) => { useTab = true; paintChips(); send({ text, useTab: true }); }));
+    const page = pageKind(), curTab = currentTabObj();
+    if (page && curTab) {
+      wrap.append(el("div", "r-head-lbl h-lbl", selectedTab ? "Selected PC tab" : "Open on your PC"), el("p", "h-page", curTab.title));
+      wrap.append(list(page.icon, page.rows, (text) => { useTab = true; paintChips(); send({ text, useTab: true, tabId: selectedTab ? selectedTab.id : undefined }); }));
     }
     const tabs = el("div", "r-tabs");
     CATS.forEach((c) => {
@@ -243,8 +272,18 @@
     if (job) {
       const w = el("div", "msg h-wait"); w.setAttribute("aria-label", "Sharpt is working on it"); w.append(el("i"), el("i"), el("i")); log.append(w);
     } else if (client.isConnected() && thread[thread.length - 1].role === "assistant") {
+      const last = thread[thread.length - 1];
+      const prevUser = thread[thread.length - 2]?.role === "user" ? thread[thread.length - 2].text : "";
+      const list = (last.followUps && last.followUps.length)
+        ? last.followUps.map((x) => [x.label, x.text])
+        : smartFollowUps(prevUser, last.text);
       const t = el("div", "r-tabs h-tweaks");
-      TWEAKS.forEach(([name, text]) => { const b = el("button", "r-pill", name); b.type = "button"; b.onclick = () => send({ text }); t.append(b); });
+      list.forEach(([name, text]) => {
+        const b = el("button", "r-pill", name); b.type = "button";
+        // Keep "This page" / selected PC tab attached when active so follow-ups can pull deeper details!
+        b.onclick = () => send({ text, useTab: useTab && !!pageKind(), tabId: selectedTab ? selectedTab.id : undefined });
+        t.append(b);
+      });
       log.append(t);
     }
     if (toEnd) { // a long answer is read from its start, so it stops at the question above it
@@ -256,12 +295,18 @@
   function paintChips() {
     chips.replaceChildren();
     if (thread.length || job) { const b = el("button", "r-pill"); b.type = "button"; b.append(svg("fresh"), el("span", null, "New chat")); b.onclick = newChat; chips.append(b); }
-    const page = pageKind();
-    if (page) {
-      const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("aria-pressed", String(useTab)); b.title = pcStatus.activeTab.title;
-      b.append(svg(page.icon), el("span", null, "This " + page.name)); b.onclick = () => { useTab = !useTab; paintChips(); };
+    const page = pageKind(), curTab = currentTabObj();
+    if (page && curTab) {
+      const lbl = selectedTab ? (curTab.title.length > 22 ? curTab.title.slice(0, 21) + "…" : curTab.title) : "This " + page.name;
+      const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("aria-pressed", String(useTab)); b.title = curTab.title;
+      b.append(svg(page.icon), el("span", null, lbl));
+      b.onclick = () => { useTab = !useTab; paintChips(); };
       chips.append(b);
     }
+    const tabsBtn = el("button", "r-pill"); tabsBtn.type = "button";
+    tabsBtn.append(svg("globe"), el("span", null, "Tabs / Link"));
+    tabsBtn.onclick = pickTab;
+    chips.append(tabsBtn);
     if (mode) {
       const name = mode.type === "plan" ? "Plan a goal" : mode.title;
       const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("aria-pressed", "true"); b.setAttribute("aria-label", "Remove " + name);
@@ -272,7 +317,83 @@
       chips.append(b);
     }
     chips.hidden = !client.isConnected();
-    box.placeholder = mode ? (mode.type === "plan" ? "What do you want to get done?" : "Details for " + mode.title + "…") : useTab && page ? "Ask about this " + page.name + "…" : "Ask Sharpt…";
+    box.placeholder = mode ? (mode.type === "plan" ? "What do you want to get done?" : "Details for " + mode.title + "…") : useTab && page ? "Ask about " + (selectedTab ? curTab.title.slice(0, 26) : "this " + page.name) + "…" : "Ask Sharpt…";
+  }
+
+  // Pick any open PC tab or open a link straight on PC to ask tab-related questions
+  async function pickTab() {
+    sheet.replaceChildren(el("p", "r-empty", "Loading PC tabs…"));
+    sheetBg.hidden = false;
+    const head = el("div", "r-sheet-head"), x = el("button", "r-btn is-sm", "Close"); x.type = "button"; x.onclick = () => { sheetBg.hidden = true; };
+    head.append(el("h3", null, "PC tabs & links"), x);
+
+    const openCard = el("div", "r-card"); const openPad = el("div", "r-pad");
+    const linkRow = el("div", "r-search-row");
+    const urlInp = el("input", "r-input"); urlInp.type = "url"; urlInp.placeholder = "Open link on PC (e.g. github.com/…)";
+    const openBtn = el("button", "r-btn is-primary is-sm", "Open & ask"); openBtn.type = "button";
+    openBtn.onclick = async () => {
+      const raw = urlInp.value.trim();
+      if (!raw) return;
+      openBtn.disabled = true; openBtn.textContent = "Opening…";
+      try {
+        const res = await client.call("open_tab", { url: raw, activate: true }, 15000);
+        selectedTab = { id: res.id, title: res.title || res.url, url: res.url, kind: res.kind || "page" };
+        useTab = true;
+        sheetBg.hidden = true;
+        toast("Opened on PC");
+        if (activeTab !== "home") setTab("home"); else paintHome();
+        box.focus();
+      } catch (err) {
+        toast((err && err.message) || "Could not open link on PC.");
+      } finally {
+        openBtn.disabled = false; openBtn.textContent = "Open & ask";
+      }
+    };
+    linkRow.append(urlInp, openBtn);
+    openPad.append(linkRow);
+    openCard.append(openPad);
+
+    const quickActs = el("div", "r-actions");
+    const actUse = el("button", "r-btn is-sm", "Follow active tab"); actUse.type = "button";
+    actUse.onclick = () => { selectedTab = null; useTab = !!pcStatus?.activeTab; sheetBg.hidden = true; paintHome(); };
+    const actOff = el("button", "r-btn is-sm", "No tab attached"); actOff.type = "button";
+    actOff.onclick = () => { selectedTab = null; useTab = false; sheetBg.hidden = true; paintHome(); };
+    quickActs.append(actUse, actOff);
+
+    const listWrap = el("div", "r-card");
+    try {
+      const res = await client.call("tabs_list", {}, 15000);
+      const tabs = res.tabs || [];
+      if (!tabs.length) {
+        listWrap.append(el("p", "r-empty", "No web tabs open on your PC right now."));
+      } else {
+        tabs.forEach((t) => {
+          const row = el("div", "r-row");
+          const left = el("button", "r-row-meta"); left.type = "button";
+          left.style.cssText = "border:0;background:transparent;color:inherit;text-align:left;padding:0;cursor:pointer;display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;";
+          left.append(el("strong", null, t.title || t.url), el("span", null, (t.url || "").replace(/^https?:\/\/(?:www\.)?/i, "").slice(0, 60)));
+          left.onclick = () => {
+            selectedTab = { id: t.id, title: t.title || t.url, url: t.url, kind: t.kind || "page" };
+            useTab = true;
+            sheetBg.hidden = true;
+            toast("Tab attached: " + selectedTab.title.slice(0, 32));
+            if (activeTab !== "home") setTab("home"); else paintHome();
+          };
+          const focusBtn = el("button", "r-btn is-sm", t.active ? "Active" : "Focus"); focusBtn.type = "button";
+          focusBtn.onclick = async (e) => {
+            e.stopPropagation();
+            try { await client.call("switch_tab", { tabId: t.id }, 10000); toast("Switched PC to this tab"); refreshStatus(); }
+            catch (err) { toast(err.message); }
+          };
+          row.append(svg(t.kind === "video" ? "video" : t.kind === "mail" ? "mail" : "globe"), left, focusBtn);
+          listWrap.append(row);
+        });
+      }
+      const note = res.needsTabsPerm ? el("p", "r-empty", "Tip: In Sharpt on your PC, open Tabs → Show my tabs once to list all open tabs here.") : null;
+      sheet.replaceChildren(head, openCard, quickActs, listWrap, ...(note ? [note] : []));
+    } catch (e) {
+      sheet.replaceChildren(head, openCard, quickActs, el("p", "r-empty", e.message));
+    }
   }
   function useSkill(it) { mode = { type: "skill", id: it.id, title: it.title }; sheetBg.hidden = true; if (activeTab !== "home") setTab("home"); else paintChips(); box.focus(); }
   async function pickSkill() {
@@ -328,9 +449,21 @@
       cpy.onclick = () => navigator.clipboard.writeText(full.text || full.url || "").then(() => toast("Copied"));
       acts.append(cpy);
       if (full.url) {
-        const op = el("button", "r-btn is-sm is-primary", "Open on PC"); op.type = "button";
+        const opAsk = el("button", "r-btn is-sm is-primary", "Open & ask"); opAsk.type = "button";
+        opAsk.onclick = async () => {
+          try {
+            const res = await client.call("open_tab", { url: full.url, activate: true }, 15000);
+            selectedTab = { id: res.id, title: full.title || res.title || full.url, url: res.url, kind: res.kind || "page" };
+            useTab = true;
+            sheetBg.hidden = true;
+            toast("Opened on PC");
+            setTab("home");
+            box.focus();
+          } catch (e) { toast(e.message); }
+        };
+        const op = el("button", "r-btn is-sm", "Open on PC"); op.type = "button";
         op.onclick = async () => { try { await client.call("open_tab", { url: full.url }); toast("Opened on PC"); } catch (e) { toast(e.message); } };
-        acts.append(op);
+        acts.append(opAsk, op);
       }
       if (full.group === "prompts" || full.group === "skills") {
         const use = el("button", "r-btn is-sm is-primary", "Use in Home"); use.type = "button";
