@@ -79,7 +79,11 @@
 
   async function refreshStatus() {
     if (!client.isConnected()) return;
-    try { pcStatus = await client.call("status", {}, 12000); renderHome(); }
+    try {
+      pcStatus = await client.call("status", {}, 12000);
+      // redrawing replaces the box being typed in, which closes the keyboard: the new status shows with the next redraw
+      if (!homePane.contains(document.activeElement) || document.activeElement.tagName !== "TEXTAREA") renderHome();
+    }
     catch (e) { /* keep old status */ }
   }
 
@@ -89,7 +93,7 @@
     askBusy = true; homeError = ""; reply = null; planResult = null;
     renderHome();
     try {
-      const res = await client.call("ask", { prompt: p, useTab: forceTab != null ? forceTab : useTab }, 60000);
+      const res = await client.call("ask", { prompt: p, useTab: forceTab != null ? forceTab : useTab }, 120000);
       reply = res;
     } catch (err) {
       homeError = (err && err.message) || "Could not reach Sharpt PC.";
@@ -105,7 +109,7 @@
     askBusy = true; homeError = ""; reply = null; planResult = null;
     renderHome();
     try {
-      planResult = await client.call("agent_plan", { goal: g }, 45000);
+      planResult = await client.call("agent_plan", { goal: g }, 120000);
     } catch (err) {
       homeError = (err && err.message) || "Could not plan goal on PC.";
     } finally {

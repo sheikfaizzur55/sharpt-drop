@@ -53,6 +53,8 @@
   let connState = false;
   function notifyConn(ready) {
     connState = !!ready;
+    // an answer can't arrive on a closed connection: say so now, not when the wait runs out
+    if (!connState) for (const [id, w] of rpcWait) { rpcWait.delete(id); clearTimeout(w.timer); w.reject(new Error("The connection to your PC dropped. Try again once it's back.")); }
     again_cbs.forEach((f) => { try { f(connState); } catch {} });
   }
   function rpcCall(op, payload, timeoutMs) {
