@@ -8,7 +8,7 @@
   const KEY = "sharpt-cloud-cfg";
   const DEFAULT_SUPABASE_URL = "https://qksuxvbqbwokevcryrpx.supabase.co";
   const DEFAULT_SUPABASE_KEY = "sb_publishable_1dfmhuUXTvlkjIU60_pW6w_e64ZaxGv";
-  const ALLOWED_OPS = new Set(["status", "ask", "ask_stop", "library_list", "library_get", "library_save", "library_delete", "open_tab", "agent_plan", "tabs_list", "switch_tab"]);
+  const ALLOWED_OPS = new Set(["status", "ask", "ask_stop", "library_list", "library_get", "library_save", "library_delete", "open_tab", "agent_plan", "tabs_list", "switch_tab", "tasks_list", "task_run", "task_create", "swarm_run", "apps_list"]);
 
   let cfg = load();
   let refreshPromise = null;
@@ -68,6 +68,35 @@
     save();
     await discoverPc();
   }
+  // The page starts again after a sign-in, so it connects to the PC that was found. The message is shown once it is back
+  const NOTE = "sharpt-cloud-note";
+  function restart(msg) { try { sessionStorage.setItem(NOTE, msg); } catch {} location.reload(); }
+
+  // The emailed sign-in link comes back here with the session (or an error) after the #
+  const back = new URLSearchParams(location.hash.slice(1));
+  const fromLink = back.has("access_token") || back.has("error") || back.has("error_description");
+  async function finishLink() {
+    history.replaceState(null, "", location.pathname + location.search); // the session must not stay in the address or the history
+    if (!back.has("access_token")) {
+      const expired = /expired|invalid/i.test((back.get("error_code") || "") + " " + (back.get("error_description") || ""));
+      restart(expired ? "That sign-in link has expired or was already used. Send a new one." : "Sign-in didn't work: " + (back.get("error_description") || "try again."));
+      return;
+    }
+    try {
+      if (!cfg.url) { cfg.url = DEFAULT_SUPABASE_URL; cfg.anonKey = DEFAULT_SUPABASE_KEY; } // the link can open in another browser than the one that asked for it
+      const tok = back.get("access_token");
+      const user = await req("/auth/v1/user", { method: "GET", headers: headers(tok) });
+      if (!user?.id) throw new Error("the link could not be checked.");
+      // A link this phone didn't ask for could belong to someone else, who would then see what is sent through it
+      const asked = cfg.linkFor && cfg.linkFor.email === String(user.email || "").toLowerCase() && Date.now() - cfg.linkFor.at < 3600000;
+      if (!asked && !confirm("Sign in to Cloud Relay as " + (user.email || "this account") + "?\n\nOnly continue if this is your account and you asked for the link.")) { restart("Sign-in cancelled."); return; }
+      delete cfg.linkFor;
+      await applySession({ access_token: tok, refresh_token: back.get("refresh_token"), expires_in: back.get("expires_in"), user }, user.email)
+        .catch((e) => { if (!isSignedIn()) throw e; }); // signed in, only the PC wasn't found yet
+      restart("Signed in as " + (user.email || "your account") + ".");
+    } catch (e) { restart("Sign-in didn't work: " + ((e && e.message) || "try again.")); }
+  }
+
   async function discoverPc() {
     if (!isSignedIn()) return "";
     const tok = await ensureToken();
@@ -209,9 +238,9 @@
         finally { busy = false; render(); }
       };
       const si = el("button", "r-btn is-primary is-sm", busy ? "Connecting…" : "Sign in"); si.type = "button"; si.disabled = busy;
-      si.onclick = () => go(async () => { const d = await req("/auth/v1/token?grant_type=password", { method: "POST", headers: headers(""), body: JSON.stringify({ email: em.value.trim(), password: pw.value }) }); await applySession(d, em.value); }, "Connected! Reloading PC link…");
+      si.onclick = () => go(async () => { const d = await req("/auth/v1/token?grant_type=password", { method: "POST", headers: headers(""), body: JSON.stringify({ email: em.value.trim(), password: pw.value }) }); await applySession(d, em.value).catch((e) => { if (!isSignedIn()) throw e; }); restart("Signed in as " + cfg.email + "."); }, "Signed in. Connecting to your PC…");
       const ml = el("button", "r-btn is-sm", "Email link"); ml.type = "button"; ml.disabled = busy;
-      ml.onclick = () => go(async () => { await req("/auth/v1/otp?redirect_to=" + encodeURIComponent(location.origin + location.pathname), { method: "POST", headers: headers(""), body: JSON.stringify({ email: em.value.trim(), create_user: true }) }); }, "Check your email for the sign-in link.");
+      ml.onclick = () => go(async () => { if (!/^\S+@\S+\.\S+$/.test(em.value.trim())) throw new Error("Type your email address first."); cfg.email = em.value.trim(); cfg.linkFor = { email: cfg.email.toLowerCase(), at: Date.now() }; save(); await req("/auth/v1/otp?redirect_to=" + encodeURIComponent(location.origin + location.pathname), { method: "POST", headers: headers(""), body: JSON.stringify({ email: em.value.trim(), create_user: true }) }); }, "Check your email, then open the link on this phone.");
       acts.append(si, ml);
       const adv = el("details"); adv.style.cssText = "margin-top:6px;font-size:12px;";
       const sum = el("summary", "r-hint", "Advanced: use your own server"); sum.style.cursor = "pointer";
@@ -258,6 +287,11 @@
     menu.prepend(btn);
   }
 
-  if (isSignedIn()) discoverPc().catch(() => {});
+  if (fromLink) finishLink();
+  else {
+    let said = ""; try { said = sessionStorage.getItem(NOTE) || ""; sessionStorage.removeItem(NOTE); } catch {}
+    if (said) { openModal(); note = said; render(); }
+  }
+  if (!fromLink && isSignedIn()) discoverPc().catch(() => {});
   window.SharptCloudMobile = { open: openModal, isSignedIn, discoverPc, redeemCode };
 })();
