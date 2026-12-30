@@ -57,7 +57,7 @@
     if (!confirm("Delete history, profile, theme and the saved computer from this browser? This cannot be undone.")) return;
     DropHistory.clear().then(() => {
       // Only Sharpt's own keys: other pages on this address may keep theirs here too
-      ["sharpt-prefs", "sharpt-profile", "drop-host", "drop-id"].forEach((k) => localStorage.removeItem(k));
+      ["sharpt-prefs", "sharpt-profile", "sharpt-cloud-cfg", "drop-host", "drop-id"].forEach((k) => localStorage.removeItem(k));
       SharptPrefs.set("dark"); localStorage.removeItem("sharpt-prefs");
       show(); say("Everything deleted."); tellChat();
     }).catch(failed);

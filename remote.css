@@ -188,6 +188,48 @@ body:not(.page) { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
 .r-sheet-head h3 { margin: 0; font-size: 15.5px; line-height: 1.3; }
 .r-sheet > .r-badge { align-self: flex-start; }
 
+/* Voice & Transcript Mode */
+.v-mini-btn {
+  flex: none; width: 34px; height: 34px; border-radius: 999px; border: 0;
+  background: transparent; color: var(--muted, #667085);
+  display: grid; place-items: center; cursor: pointer; padding: 0;
+}
+.v-mini-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.v-mini-btn:active { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+.v-mini-btn.is-rec { background: rgba(220, 38, 38, 0.14); color: #dc2626; animation: vPulse 1.2s ease-in-out infinite; }
+@keyframes vPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+
+.v-overlay {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 18px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg); color: var(--fg);
+}
+.v-overlay[hidden] { display: none !important; }
+.v-top { display: flex; align-items: center; gap: 10px; }
+.v-top strong { font-size: 17px; flex: 1; }
+.v-lang {
+  padding: 6px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--card, var(--bg)); color: inherit;
+  font: 500 12.5px system-ui, sans-serif;
+}
+.v-mid { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; margin: auto 0; max-height: 68vh; overflow-y: auto; }
+.v-orb {
+  width: 96px; height: 96px; border-radius: 999px; border: 0;
+  display: grid; place-items: center; cursor: pointer;
+  background: #2563eb; color: #fff;
+  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.35);
+  transition: transform 0.18s, background 0.18s;
+}
+.v-orb svg { width: 38px; height: 38px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.v-overlay[data-vstate="listening"] .v-orb { background: #dc2626; box-shadow: 0 0 0 12px rgba(220, 38, 38, 0.16); animation: vPulse 1.1s ease-in-out infinite; }
+.v-overlay[data-vstate="speaking"] .v-orb { background: #16a34a; box-shadow: 0 0 0 12px rgba(22, 163, 74, 0.16); animation: vPulse 1.4s ease-in-out infinite; }
+.v-overlay[data-vstate="thinking"] .v-orb { background: #6366f1; opacity: 0.85; }
+.v-status { margin: 0; font: 600 14.5px system-ui, sans-serif; color: var(--muted, #667085); }
+.v-you { margin: 0; font: 600 18px/1.35 system-ui, sans-serif; max-width: 340px; }
+.v-bot { margin: 0; font: 400 15px/1.5 system-ui, sans-serif; color: var(--muted, #667085); max-width: 340px; white-space: pre-wrap; }
+.v-toggle { display: flex; align-items: center; justify-content: center; gap: 8px; font: 500 13.5px system-ui, sans-serif; color: var(--muted, #667085); }
+
 /* Home: a chat with Sharpt on the PC. Only the messages scroll; the box stays above the tabs */
 #remoteHome { padding: 0; gap: 0; overflow: hidden; }
 .h-log { position: relative; flex: 1 1 0 !important; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 12px; }

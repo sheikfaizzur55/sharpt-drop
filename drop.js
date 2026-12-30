@@ -174,7 +174,8 @@
       flush();
     });
     c.on("data", (msg) => {
-      if (msg?.kind === "hello") { if (c === conn) showDevice(D.clean(msg.device)); }
+      if (c !== conn) return;
+      if (msg?.kind === "hello") { showDevice(D.clean(msg.device)); }
       else if (msg?.kind === "rpc_res" && msg.id && rpcWait.has(msg.id)) {
         const w = rpcWait.get(msg.id); rpcWait.delete(msg.id); clearTimeout(w.timer);
         if (msg.ok) w.resolve(msg.data); else w.reject(new Error(msg.error || "Action failed on PC."));

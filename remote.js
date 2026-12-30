@@ -136,10 +136,47 @@
   const form = el("form", "h-form");
   const chips = el("div", "h-chips");
   const box = el("textarea"); box.rows = 1; box.placeholder = "Ask Sharpt…"; box.setAttribute("aria-label", "Message to Sharpt on your PC");
+  const micBtn = el("button", "v-mini-btn"); micBtn.type = "button"; micBtn.setAttribute("aria-label", "Dictate message"); micBtn.title = "Dictate";
+  const waveBtn = el("button", "v-mini-btn"); waveBtn.type = "button"; waveBtn.setAttribute("aria-label", "Voice mode"); waveBtn.title = "Voice mode";
   const go = el("button", "send"); go.type = "submit";
-  const bar = el("div", "bar"); bar.append(box, go);
+  const bar = el("div", "bar"); bar.append(box, micBtn, waveBtn, go);
   form.append(chips, bar);
   homePane.append(log, form);
+
+  const V = window.SharptVoice;
+  let dictating = false;
+  const endDictation = () => { if (!dictating) return; dictating = false; V.stopListen(); micBtn.classList.remove("is-rec"); micBtn.innerHTML = V.ICO_MIC; };
+  if (V) {
+    micBtn.innerHTML = V.ICO_MIC;
+    waveBtn.innerHTML = V.ICO_WAVE;
+    micBtn.onclick = () => {
+      if (dictating) { endDictation(); return; }
+      const base = box.value.trim();
+      dictating = true;
+      micBtn.classList.add("is-rec");
+      micBtn.innerHTML = V.ICO_STOP;
+      V.startListen({
+        continuous: true,
+        onInterim: (t) => setBox(base ? base + " " + t : t),
+        onFinal: (t) => setBox(base ? base + " " + t : t),
+        onError: (msg) => { endDictation(); toast(msg); },
+        onEnd: endDictation
+      });
+    };
+    waveBtn.onclick = () => {
+      if (!client.isConnected()) { toast("Connect to your PC first."); return; }
+      endDictation();
+      V.openOverlay(async (spokenText) => {
+        const res = await send({ text: spokenText, useTab: useTab && !!pageKind(), tabId: selectedTab ? selectedTab.id : undefined, mode });
+        const last = thread[thread.length - 1];
+        if (!res && last && last.role === "error") throw new Error(last.text); // voice mode says what went wrong
+        return res || "";
+      });
+    };
+  } else {
+    micBtn.hidden = true;
+    waveBtn.hidden = true;
+  }
 
   const DRAFT_KEY = "sharpt-home-draft";
   try { box.value = sessionStorage.getItem(DRAFT_KEY) || ""; } catch { /* no draft */ }
@@ -162,6 +199,7 @@
     if (job) { stop(); return; }
     const text = box.value.trim();
     if (!text || !client.isConnected()) return;
+    endDictation(); // or the next words heard would put the sent text back
     setBox("");
     send({ text, useTab: useTab && !!pageKind(), tabId: selectedTab ? selectedTab.id : undefined, mode });
     if (mode && mode.type === "plan") mode = null; // a skill stays on: it often asks for details first
@@ -202,10 +240,11 @@
     } catch (err) {
       out = { role: "error", text: (err && err.message) || "Couldn't reach Sharpt on your PC.", req };
     }
-    if (job !== mine) return;
+    if (job !== mine) return "";
     job = null;
     thread.push(out);
     keepThread(); paintHome(true);
+    return out.role === "assistant" ? out.text : "";
   }
   function retry(m) { thread = thread.filter((x) => x !== m); send(m.req, true); }
 
@@ -219,6 +258,14 @@
     n.append(el("p", "h-text", m.text));
     const acts = el("div", "meta");
     if (m.role === "assistant") {
+      if (V && V.canSpeak()) {
+        const spk = small("Listen", () => {
+          if (V.isSpeaking()) { V.stopSpeaking(); spk.textContent = "Listen"; return; }
+          spk.textContent = "Stop";
+          V.speak(m.text, (st) => { if (st === "idle") spk.textContent = "Listen"; });
+        });
+        acts.append(spk);
+      }
       acts.append(small("Copy", () => copy(m.text)), small("Save", async () => {
         const asked = thread[i - 1] ? thread[i - 1].text : "";
         try { await client.call("library_save", { title: asked.slice(0, 60) || "From my phone", text: m.text }); toast("Saved to your PC Library"); }
