@@ -48,7 +48,35 @@
     $("device").hidden = !name;
   }
 
+  const again_cbs = []; // listeners notified when PeerJS connection changes
+  const rpcWait = new Map(); // id -> { resolve, reject, timer }
+  let connState = false;
+  function notifyConn(ready) {
+    connState = !!ready;
+    again_cbs.forEach((f) => { try { f(connState); } catch {} });
+  }
+  function rpcCall(op, payload, timeoutMs) {
+    if (!conn || isPC) return Promise.reject(new Error("Connect to your PC first."));
+    const id = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        rpcWait.delete(id);
+        reject(new Error("Sharpt PC took too long to answer. Make sure Sharpt is open on your PC."));
+      }, timeoutMs || 45000);
+      rpcWait.set(id, { resolve, reject, timer });
+      try { conn.send({ kind: "rpc_req", id, op, payload: payload || {} }); }
+      catch (err) { clearTimeout(timer); rpcWait.delete(id); reject(err); }
+    });
+  }
+  window.SharptDropClient = {
+    call: rpcCall,
+    isConnected: () => connState,
+    onConn: (fn) => { again_cbs.push(fn); fn(connState); },
+    sendText: (t) => { if (typeof t === "string" && t.trim()) deliver(t); }
+  };
+
   function setReady(ready) {
+    notifyConn(ready);
     $("sharedSend").disabled = !ready;
     if (!isPC) $("offline").hidden = ready;
     $("sendText").disabled = !ready;
@@ -143,7 +171,13 @@
       say(isPC ? "Phone connected" : "Connected to your PC");
       flush();
     });
-    c.on("data", (msg) => { if (msg?.kind === "hello") { if (c === conn) showDevice(D.clean(msg.device)); } else receive(msg); });
+    c.on("data", (msg) => {
+      if (msg?.kind === "hello") { if (c === conn) showDevice(D.clean(msg.device)); }
+      else if (msg?.kind === "rpc_res" && msg.id && rpcWait.has(msg.id)) {
+        const w = rpcWait.get(msg.id); rpcWait.delete(msg.id); clearTimeout(w.timer);
+        if (msg.ok) w.resolve(msg.data); else w.reject(new Error(msg.error || "Action failed on PC."));
+      } else receive(msg);
+    });
     c.on("close", () => {
       if (conn !== c) return;
       conn = null;
