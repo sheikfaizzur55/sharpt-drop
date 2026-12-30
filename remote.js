@@ -321,9 +321,12 @@
     }
   }
 
+  let searchRow = null; // kept between renders, so the keyboard stays open while searching
   function renderLibrary() {
-    libPane.replaceChildren();
-    if (!client.isConnected()) {
+    const chipScroll = libPane.querySelector(".r-tabs")?.scrollLeft || 0;
+    const online = client.isConnected();
+    [...libPane.children].forEach((n) => { if (!online || n !== searchRow) n.remove(); });
+    if (!online) {
       const b = el("div", "r-banner is-off");
       const m = el("div", "r-banner-meta");
       m.append(el("strong", null, "Not connected to Sharpt PC"), el("span", null, "Pair in Drop to browse & save to your PC Library."));
@@ -331,14 +334,17 @@
       b.append(m, go); libPane.append(b); return;
     }
 
-    const srow = el("div", "r-search-row");
-    const inp = el("input", "r-input"); inp.type = "search"; inp.placeholder = "Search PC Library…"; inp.value = libQuery;
-    let qTimer = 0;
-    inp.oninput = () => { libQuery = inp.value; clearTimeout(qTimer); qTimer = setTimeout(refreshLibrary, 260); };
-    const addBtn = el("button", "r-btn is-primary", addingNote ? "Cancel" : "+ Save"); addBtn.type = "button";
-    addBtn.onclick = () => { addingNote = !addingNote; renderLibrary(); };
-    srow.append(inp, addBtn);
-    libPane.append(srow);
+    if (!searchRow) {
+      searchRow = el("div", "r-search-row");
+      const inp = el("input", "r-input"); inp.type = "search"; inp.placeholder = "Search PC Library…";
+      let qTimer = 0;
+      inp.oninput = () => { libQuery = inp.value; clearTimeout(qTimer); qTimer = setTimeout(refreshLibrary, 260); };
+      const addBtn = el("button", "r-btn is-primary"); addBtn.type = "button";
+      addBtn.onclick = () => { addingNote = !addingNote; renderLibrary(); };
+      searchRow.append(inp, addBtn);
+    }
+    searchRow.lastChild.textContent = addingNote ? "Cancel" : "+ Save";
+    if (!searchRow.isConnected) libPane.append(searchRow);
 
     if (addingNote) {
       const f = el("div", "r-card"); const p = el("div", "r-pad");
@@ -361,6 +367,7 @@
       pills.append(b);
     });
     libPane.append(pills);
+    pills.scrollLeft = chipScroll;
 
     if (libError) { const e = el("div", "r-banner is-off"); e.append(el("span", null, libError)); libPane.append(e); }
 

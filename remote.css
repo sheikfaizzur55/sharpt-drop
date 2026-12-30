@@ -30,6 +30,9 @@ body:not(.page) { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
   color: var(--fg);
 }
 
+/* The pane scrolls; its rows never shrink (a long list used to squash the chip row to nothing) */
+.remote-pane > * { flex: none; }
+
 /* Bottom 3-tab mobile navigation */
 .r-nav {
   position: fixed;
