@@ -5,6 +5,16 @@
 // - Auto-discovers PC peer_id (zero QR scanning needed after sign-in!).
 (() => {
   "use strict";
+  // Switched off: supabase.co is blocked in India, so nothing here is shown and nothing is sent. A saved sign-in stays on the phone.
+  // To bring it back, add  window.SHARPT_CLOUD = true;  to config.js (and to cloud-logic.js in the extension)
+  if (window.SHARPT_CLOUD !== true) {
+    // An old emailed sign-in link must not stay in the address or be taken for a pairing code
+    if (/^#(access_token|error|error_description)=|&(access_token|error_description)=/.test(location.hash)) {
+      history.replaceState(null, "", location.pathname + location.search);
+      location.reload();
+    }
+    return;
+  }
   const KEY = "sharpt-cloud-cfg";
   const DEFAULT_SUPABASE_URL = "https://qksuxvbqbwokevcryrpx.supabase.co";
   const DEFAULT_SUPABASE_KEY = "sb_publishable_1dfmhuUXTvlkjIU60_pW6w_e64ZaxGv";
