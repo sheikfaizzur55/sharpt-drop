@@ -139,6 +139,14 @@
     onChange: () => { if (activeTab === "home") paintChips(); }
   }) : null;
 
+  // Approvals and goals from the Hub on the PC (hub.js)
+  const hub = window.BuddyPhoneHub ? window.BuddyPhoneHub({
+    client, toast,
+    openSheet: (...nodes) => { sheet.replaceChildren(...nodes); sheet.scrollTop = 0; sheetBg.hidden = false; },
+    closeSheet: () => { sheetBg.hidden = true; },
+    onChange: () => { if (activeTab === "home") paintChips(); }
+  }) : null;
+
   function setTab(name) {
     activeTab = name;
     document.body.dataset.rtab = name;
@@ -154,6 +162,7 @@
   async function refreshStatus() {
     if (!client.isConnected()) return;
     if (str) str.refresh();
+    if (hub) hub.refresh();
     try { pcStatus = await client.call("status", {}, 12000); if (activeTab === "home") paintHome(); }
     catch (e) { /* keep old status */ }
   }
@@ -346,6 +355,7 @@
       wrap.append(el("div", "r-head-lbl h-lbl", selectedTab ? "Selected PC tab" : "Open on your PC"), el("p", "h-page", curTab.title));
       wrap.append(list(page.icon, page.rows, (text) => { useTab = true; paintChips(); send({ text, useTab: true, tabId: selectedTab ? selectedTab.id : undefined }); }));
     }
+    if (hub) wrap.append(hub.view());
     if (str) wrap.append(str.view());
     const tabs = el("div", "r-tabs");
     CATS.forEach((c) => {
@@ -441,6 +451,11 @@
       const n = str.count(), b = el("button", "r-pill"); b.type = "button";
       b.append(svg("bell"), el("span", null, n ? "Today " + n : "Today")); b.setAttribute("aria-label", n ? "Today, " + n + " to do" : "Today");
       b.onclick = str.openToday; chips.append(b);
+    }
+    if ((thread.length || job) && hub && hub.count()) {
+      const n = hub.count(), b = el("button", "r-pill"); b.type = "button";
+      b.append(svg("bell"), el("span", null, "Approvals " + n)); b.setAttribute("aria-label", n + " waiting for your OK");
+      b.onclick = hub.openSheet; chips.append(b);
     }
     const page = pageKind(), curTab = currentTabObj();
     if (page && curTab) {

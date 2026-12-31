@@ -1,0 +1,20 @@
+/* Home on the phone: approvals and goals from Buddy Hub. Cards and buttons come from string.css */
+.hub-card > header { display: flex; align-items: center; gap: 8px; min-height: 0; padding: 12px 14px 0; border: 0; background: none; }
+.hub-card h2:focus { outline: none; }
+.hub-count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--fill); color: var(--on); font: 600 12px/18px system-ui, sans-serif; text-align: center; }
+.hub-card ul { margin: 0; padding: 0; list-style: none; }
+.hub-card h3 { margin: 0; font: 600 15px/20px system-ui, -apple-system, sans-serif; overflow-wrap: anywhere; }
+.hub-item { padding: 10px 14px 12px; }
+.hub-item + .hub-item, .hub-goal + .hub-goal { border-top: 1px solid var(--line); }
+.hstr .hub-why { margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.hstr .hub-draft { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--bg); font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.hub-draft.is-cut { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; padding-bottom: 0; border-bottom: 10px solid var(--bg); }
+.hub-more { margin-left: -10px; }
+.hub-acts { display: flex; gap: 8px; margin-top: 10px; }
+.hub-acts .hstr-btn.is-main { flex: 1; }
+.hstr .hub-note { padding: 10px 14px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; line-height: 17px; }
+.hub-goal { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 6px 4px 6px 14px; }
+.hub-goal > div { flex: 1; min-width: 0; }
+.hub-goal p { color: var(--muted); font-size: 13px; line-height: 18px; }
+.hub-goal .hstr-quiet:disabled { opacity: .5; cursor: default; }
+.hub-all { margin: 0 4px 4px; }
