@@ -14,13 +14,25 @@
 
   const chat = $("chat"), list = $("list"), latest = $("latest"), viewer = $("viewer");
 
-  // The avatar chosen on the Profile page
+  // The avatar, uploaded photo, and name chosen on the Profile page
+  const SAFE_PHOTO = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
   function paintMe() {
     let p = {};
     try { p = JSON.parse(localStorage.getItem("sharpt-profile")) || {}; } catch { /* no profile */ }
+    const name = String(p.name || "").trim();
+    const h1 = document.querySelector(".appbar .title h1");
+    if (h1) h1.textContent = name || "Sharpt Buddy";
+    const photo = typeof p.photo === "string" && SAFE_PHOTO.test(p.photo) ? p.photo : "";
     const avatar = window.SharptAvatars?.get(p.avatar);
-    if (avatar) $("me").innerHTML = avatar.svg;
-    else $("me").textContent = (Array.from(String(p.name || ""))[0] || "S").toUpperCase();
+    if (photo) {
+      const img = document.createElement("img");
+      img.className = "me-photo"; img.alt = ""; img.src = photo;
+      $("me").replaceChildren(img);
+    } else if (avatar) {
+      $("me").innerHTML = avatar.svg;
+    } else {
+      $("me").textContent = (Array.from(name)[0] || "S").toUpperCase();
+    }
   }
 
   // One layer open at a time. It takes a history entry, so the phone's Back button closes it
@@ -54,6 +66,31 @@
   addEventListener("pageshow", () => { hide(); paintMe(); });
 
   $("more").onclick = (e) => { e.stopPropagation(); if (layer === "menu") close(); else open("menu"); };
+  // Manual refresh button + smart auto-refresh on return/reconnect (throttled)
+  let lastRefresh = 0;
+  function triggerRefresh(manual) {
+    const now = Date.now();
+    if (!manual && now - lastRefresh < 3000) return;
+    lastRefresh = now;
+    const rb = $("refreshBtn");
+    if (rb) { rb.classList.remove("is-spinning"); void rb.offsetWidth; rb.classList.add("is-spinning"); setTimeout(() => rb.classList.remove("is-spinning"), 680); }
+    const retry = $("retry");
+    const offline = $("offline");
+    if (manual && retry && offline && !offline.hidden) { try { retry.click(); } catch { /* ignore */ } }
+    window.dispatchEvent(new CustomEvent("sharpt-manual-refresh", { detail: { manual: !!manual } }));
+    if (manual) {
+      const toast = $("toast");
+      if (toast) {
+        toast.textContent = "Refreshing…";
+        toast.classList.add("open");
+        clearTimeout(timer); timer = setTimeout(() => toast.classList.remove("open"), 1800);
+      }
+    }
+  }
+  const refreshBtn = $("refreshBtn");
+  if (refreshBtn) refreshBtn.onclick = () => triggerRefresh(true);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") triggerRefresh(false); });
+  window.addEventListener("online", () => triggerRefresh(false));
   $("attach").onclick = () => { if (layer === "sheet") close(); else open("sheet"); };
   $("scrim").onclick = close;
   $("viewerClose").onclick = close;

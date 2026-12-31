@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1c1c1c">
 <link rel="stylesheet" href="drop.css?v=6">
 <link rel="stylesheet" href="pages.css?v=2">
-<link rel="stylesheet" href="app.css?v=2">
+<link rel="stylesheet" href="app.css?v=4">
 <script src="prefs.js?v=1"></script>
 </head>
 <body class="page">
@@ -24,6 +24,13 @@
   <form id="form">
     <label class="field" for="name">Name</label>
     <input type="text" id="name" maxlength="40" autocomplete="off" placeholder="What should we call you?">
+    <div class="photo-row" style="display:flex;align-items:center;gap:10px;margin:10px 0 6px;">
+      <label class="main" style="display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:600;font-size:13.5px;">
+        Upload photo
+        <input type="file" id="photoInput" accept="image/*" style="display:none;">
+      </label>
+      <button type="button" id="photoClear" class="danger" hidden style="padding:8px 12px;border-radius:10px;font-size:13px;">Remove photo</button>
+    </div>
     <fieldset>
       <legend>Avatar</legend>
       <div class="picks" id="picks"></div>
@@ -41,49 +48,112 @@
   "use strict";
   const KEY = "sharpt-profile", $ = (id) => document.getElementById(id);
   const say = (text) => { $("status").textContent = text; };
+  const SAFE_PHOTO = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
   const read = () => {
-    try { const p = JSON.parse(localStorage.getItem(KEY)) || {}; return { name: String(p.name || "").slice(0, 40), avatar: String(p.avatar || "") }; }
-    catch { return { name: "", avatar: "" }; }
+    try {
+      const p = JSON.parse(localStorage.getItem(KEY)) || {};
+      const photo = typeof p.photo === "string" && SAFE_PHOTO.test(p.photo) ? p.photo : "";
+      return { name: String(p.name || "").slice(0, 40), avatar: String(p.avatar || ""), photo };
+    } catch { return { name: "", avatar: "", photo: "" }; }
   };
+  let photoData = "";
   const chosen = () => document.querySelector("input[name=avatar]:checked")?.value || "";
 
   [{ id: "", name: "Initial" }, ...SharptAvatars.list].forEach((a) => {
     const label = document.createElement("label"); label.className = "pick"; label.title = a.name;
     const input = document.createElement("input"); input.type = "radio"; input.name = "avatar"; input.value = a.id; input.setAttribute("aria-label", a.name);
+    input.addEventListener("change", () => { photoData = ""; });
     const face = document.createElement("span");
     if (a.svg) face.innerHTML = a.svg; else face.textContent = "Aa";
     label.append(input, face); $("picks").append(label);
   });
 
-  // The preview follows what is typed and picked, before it is saved
+  // The preview follows what is typed, uploaded and picked, before it is saved
   function preview() {
     const name = $("name").value.trim(), avatar = SharptAvatars.get(chosen());
-    $("shown").textContent = name || "Sharpt";
-    if (avatar) $("face").innerHTML = avatar.svg;
-    else $("face").textContent = (Array.from(name)[0] || "S").toUpperCase();
+    $("shown").textContent = name || "Sharpt Buddy";
+    $("photoClear").hidden = !photoData;
+    if (photoData && SAFE_PHOTO.test(photoData)) {
+      const img = document.createElement("img");
+      img.className = "me-photo"; img.alt = ""; img.src = photoData;
+      $("face").replaceChildren(img);
+    } else if (avatar) {
+      $("face").innerHTML = avatar.svg;
+    } else {
+      $("face").textContent = (Array.from(name)[0] || "S").toUpperCase();
+    }
   }
   function fill() {
     const p = read();
     $("name").value = p.name;
+    photoData = p.photo || "";
     const pick = [...document.querySelectorAll("input[name=avatar]")].find((i) => i.value === p.avatar) || document.querySelector("input[name=avatar]");
     pick.checked = true;
     preview();
   }
 
+  $("photoInput").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!/^image\//i.test(file.type || "")) { say("Please choose an image file."); return; }
+    const reader = new FileReader();
+    reader.onerror = () => say("Could not read that image.");
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => say("Could not load that image.");
+      img.onload = () => {
+        try {
+          const size = 160;
+          const canvas = document.createElement("canvas");
+          canvas.width = size; canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          const s = Math.min(img.naturalWidth, img.naturalHeight);
+          const sx = (img.naturalWidth - s) / 2;
+          const sy = (img.naturalHeight - s) / 2;
+          ctx.drawImage(img, sx, sy, s, s, 0, 0, size, size);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+          if (SAFE_PHOTO.test(dataUrl)) {
+            photoData = dataUrl;
+            preview();
+            say("Tap Save to apply your photo.");
+          } else {
+            say("Image format not supported.");
+          }
+        } catch {
+          say("Could not resize that image.");
+        }
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+  $("photoClear").addEventListener("click", () => {
+    photoData = "";
+    $("photoInput").value = "";
+    preview();
+    say("Photo removed. Tap Save to update.");
+  });
+
   $("form").addEventListener("input", () => { say(""); preview(); });
   $("form").addEventListener("submit", (e) => {
     e.preventDefault();
-    try { localStorage.setItem(KEY, JSON.stringify({ name: $("name").value.trim(), avatar: chosen() })); say("Saved in this browser."); }
-    catch { say("This browser would not save it. Check that site storage is allowed."); }
+    try {
+      const payload = { name: $("name").value.trim(), avatar: chosen() };
+      if (photoData && SAFE_PHOTO.test(photoData)) payload.photo = photoData;
+      localStorage.setItem(KEY, JSON.stringify(payload));
+      say("Saved in this browser.");
+    } catch { say("This browser would not save it. Check that site storage is allowed."); }
   });
   $("remove").addEventListener("click", () => {
-    if (!confirm("Remove your name and avatar from this browser?")) return;
+    if (!confirm("Remove your name, photo and avatar from this browser?")) return;
     try { localStorage.removeItem(KEY); } catch { /* nothing was saved */ }
+    photoData = "";
+    $("photoInput").value = "";
     fill(); say("Profile removed.");
   });
   fill();
 })();
 </script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
