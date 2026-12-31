@@ -3,30 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<title>Phone to PC Drop</title>
+<title>Sharpt Buddy</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icon-maskable-192.png">
+<link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-maskable-192.png?v=2">
 <meta name="theme-color" content="#1c1c1c">
 <link rel="stylesheet" href="drop.css?v=5">
 <link rel="stylesheet" href="app.css?v=2">
 <link rel="stylesheet" href="remote.css?v=3">
-<link rel="stylesheet" href="splash.css?v=1">
+<link rel="stylesheet" href="splash.css?v=2">
 <script src="prefs.js?v=1"></script>
 </head>
 <body>
 <div id="splash" aria-hidden="true">
   <svg viewBox="0 0 512 512">
-    <g class="sp-pc"><path d="M222 316h36v48h-36z" fill="#dfe0fb"/><rect x="196" y="350" width="88" height="26" rx="13" fill="#fff"/><rect x="104" y="138" width="272" height="190" rx="42" fill="#fff"/><g fill="none" stroke="#5a5ee6" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><g class="sp-out"><path d="M150 208h92M220 184l24 24-24 24"/></g><g class="sp-back"><path d="M246 262h-92M176 238l-24 24 24 24"/></g></g></g>
-    <g class="sp-x"><g class="sp-y"><circle r="24" fill="#fff"/></g></g>
-    <g class="sp-phone"><rect x="306" y="214" width="104" height="178" rx="32" fill="#c4c6f5" stroke="#5a5ee6" stroke-width="32" paint-order="stroke"/><rect x="340" y="362" width="36" height="9" rx="4.5" fill="#5a5ee6"/></g>
+    <g class="sp-fall"><g transform="translate(250 262) rotate(33)"><path d="M-3 128C-3 172 -10 200 -22 226" fill="none" stroke="#FFC940" stroke-width="32" stroke-linecap="round"/><path fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round" d="M-2 148C-60 148 -104 118 -114 62L-66 44L-120 26C-124 -76 -66 -168 30 -222C38 -226 46 -222 48 -214C56 -170 116 -110 118 -26L64 2L119 12C119 34 114 56 106 74C84 122 44 148 -2 148Z"/><g class="sp-eyes"><rect x="-62" y="-72" width="38" height="80" rx="19" fill="#1667E0"/><rect x="16" y="-72" width="38" height="80" rx="19" fill="#1667E0"/></g></g></g>
   </svg>
 </div>
-<script src="splash.js?v=1"></script>
+<script src="splash.js?v=2"></script>
 <header class="appbar">
   <a class="avatar" href="profile.html" id="me" aria-label="Profile">S</a>
   <div class="title">
-    <h1>Sharpt Drop</h1>
+    <h1>Sharpt Buddy</h1>
     <div class="sub"><span id="dot" aria-hidden="true"></span><p id="status" role="status">Starting…</p></div>
   </div>
   <button type="button" class="round" id="more" aria-label="More options" aria-haspopup="true" aria-expanded="false">
@@ -88,7 +86,7 @@
 <section id="remoteHome" class="remote-pane" aria-label="Sharpt PC Home"></section>
 <section id="remoteLibrary" class="remote-pane" aria-label="Sharpt PC Library"></section>
 
-<nav class="r-nav" role="tablist" aria-label="Sharpt Drop sections">
+<nav class="r-nav" role="tablist" aria-label="Sharpt Buddy sections">
   <button type="button" class="r-nav-btn" data-rtab="home" role="tab" aria-selected="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
     <span>Home</span>

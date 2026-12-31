@@ -1,4 +1,4 @@
-// Receives what Android's share menu sends to Sharpt Drop. Nothing is cached and nothing is sent from here.
+// Receives what Android's share menu sends to Sharpt Buddy. Nothing is cached and nothing is sent from here.
 importScripts("share-store.js?v=5");
 
 self.addEventListener("install", () => self.skipWaiting());
