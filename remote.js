@@ -468,20 +468,39 @@
     x.onclick = () => { alive = false; sheetBg.hidden = true; };
     head.append(el("h3", null, "Agent, Tasks & Apps"), x);
 
-    const runSwarm = async (routineId, label) => {
+    const ROUTINE_PROMPTS = {
+      morning: { q: "What are your top 1–2 priorities today?", chips: ["Finish active work", "Clear inbox & replies", "Plan the week"] },
+      triage: { q: "What do you want to decide or reply?", chips: ["Confirm / Agree", "Ask for details", "Reschedule", "Polite decline"] },
+      wrap: { q: "What did you work on or finish today?", chips: ["Summarise open tab", "List tomorrow top 3", "Draft status update"] },
+      research: { q: "What exact topic or decision should I research & plan?", chips: ["Product / feature plan", "Compare 2+ options", "Learn a topic fast", "Project roadmap"] }
+    };
+
+    const runSwarm = async (routineId, label, note, clarified) => {
       if (job) { toast("Wait for the current reply or tap Stop first."); return; }
       alive = false;
       sheetBg.hidden = true;
       if (activeTab !== "home") setTab("home");
-      thread.push({ role: "user", text: "Run team routine: " + label, note: "Team Swarm on PC" });
+      const userText = note ? label + ": " + note : "Run team routine: " + label;
+      thread.push({ role: "user", text: userText, note: "Team Swarm on PC" });
       keepThread(); paintHome(true);
       const mine = job = {};
       paintHome(true);
       try {
-        const res = await client.call("swarm_run", { routineId, useTab: useTab && !!pageKind(), tabId: selectedTab ? selectedTab.id : undefined }, 180000);
+        const res = await client.call("swarm_run", {
+          routineId,
+          note: note || "",
+          clarified: !!clarified,
+          hasTab: !!(useTab && pageKind()),
+          useTab: useTab && !!pageKind(),
+          tabId: selectedTab ? selectedTab.id : undefined
+        }, 180000);
         if (job !== mine) return;
-        const extra = res.followUpAction ? "\n\nNext step on PC (needs your OK): " + res.followUpAction : "";
-        thread.push({ role: "assistant", text: (res.text || "Done.") + extra });
+        if (res && res.needsClarification) {
+          thread.push({ role: "assistant", text: res.reason || "Tell me a bit more about what you need first so I don’t guess or waste tokens." });
+        } else {
+          const extra = res.followUpAction ? "\n\nNext step on PC (needs your OK): " + res.followUpAction : "";
+          thread.push({ role: "assistant", text: (res.text || "Done.") + extra });
+        }
       } catch (e) {
         if (job !== mine) return;
         thread.push({ role: "error", text: (e && e.message) || "Routine failed on PC." });
@@ -491,11 +510,36 @@
       }
     };
 
+    const askRoutineContext = (routineId, label) => {
+      const spec = ROUTINE_PROMPTS[routineId] || ROUTINE_PROMPTS.research;
+      const cWrap = el("div", "r-card"), cPad = el("div", "r-pad");
+      const cHead = el("div", "r-sheet-head"), back = el("button", "r-btn is-sm", "Back"); back.type = "button"; back.onclick = openAgentHub;
+      cHead.append(el("h3", null, label), back);
+      const inp = el("input", "r-input"); inp.placeholder = "Type topic, goal, or details…";
+      const chipRow = el("div", "r-tabs");
+      spec.chips.forEach((opt) => {
+        const ch = el("button", "r-pill", opt); ch.type = "button";
+        ch.onclick = () => { inp.value = opt; };
+        chipRow.append(ch);
+      });
+      const goBtn = el("button", "r-btn is-primary", "Run on PC"); goBtn.type = "button";
+      goBtn.style.cssText = "width:100%;margin-top:8px;";
+      goBtn.onclick = () => {
+        const val = inp.value.trim();
+        if (!val && !(useTab && pageKind())) { toast("Add a topic first so Sharpt doesn't guess."); inp.focus(); return; }
+        runSwarm(routineId, label, val, true);
+      };
+      cPad.append(el("p", "r-hint", spec.q), chipRow, inp, goBtn);
+      cWrap.append(cPad);
+      sheet.replaceChildren(cHead, cWrap);
+      inp.focus();
+    };
+
     const rCard = el("div", "r-card");
     [["morning", "Morning Kickoff", "Focus brief & top 3 priorities"], ["triage", "Triage & Reply", "Key points & draft reply"], ["wrap", "End-of-Day Wrap", "Recap & tomorrow plan"], ["research", "Research & Plan", "Takeaways & checklist"]].forEach(([id, lbl, sub]) => {
       const b = el("button", "r-row"), m = el("div", "r-row-meta"); b.type = "button";
       m.append(el("strong", null, lbl), el("span", null, sub));
-      b.append(svg("layers"), m); b.onclick = () => runSwarm(id, lbl); rCard.append(b);
+      b.append(svg("layers"), m); b.onclick = () => askRoutineContext(id, lbl); rCard.append(b);
     });
 
     const addBox = el("div", "r-card"), addPad = el("div", "r-pad"), addRow = el("div", "r-search-row");
