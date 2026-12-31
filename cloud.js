@@ -187,16 +187,20 @@
     });
     const job = rows?.[0];
     if (!job?.id) throw new Error("Could not queue request.");
-    // Wait briefly in case PC is awake behind a strict firewall
+    // Wait briefly in case PC is awake behind a strict firewall; survive single transient poll errors
     for (let i = 0; i < 9; i++) {
       await new Promise((r) => setTimeout(r, 2000));
-      const check = await req("/rest/v1/sharpt_relay_queue?select=status,result,error&id=eq." + encodeURIComponent(job.id), { method: "GET", headers: headers(tok) });
-      const cur = check?.[0];
+      let cur = null;
+      try {
+        const check = await req("/rest/v1/sharpt_relay_queue?select=status,result,error&id=eq." + encodeURIComponent(job.id), { method: "GET", headers: headers(tok) });
+        cur = check?.[0];
+      } catch { continue; }
       if (cur?.status === "done") return cur.result || {};
       if (cur?.status === "awaiting_approval") return { text: cur.result?.message || "This action needs your approval before running.", awaitingApproval: true, jobId: job.id };
       if (cur?.status === "failed") throw new Error(cur.error || "PC action failed.");
     }
     if (op === "ask") return { text: "Queued for your PC via Cloud Relay. Sharpt will process this automatically as soon as your PC wakes up.", queued: true };
+    if (op === "task_run" || op === "swarm_run") return { text: "Queued for your PC via Cloud Relay.", queued: true, jobId: job.id };
     throw new Error("Queued for your PC — it will run automatically when Sharpt opens on your PC.");
   }
 
@@ -206,9 +210,14 @@
     const origCall = raw.call.bind(raw);
     const origIsConn = raw.isConnected.bind(raw);
     raw.call = async (op, payload, timeoutMs) => {
-      if (origIsConn()) return origCall(op, payload, timeoutMs);
+      if (origIsConn()) {
+        try { return await origCall(op, payload, timeoutMs); }
+        catch (err) {
+          if (!isSignedIn() || !/disconnect|closed|not connected|timeout/i.test(String(err?.message || ""))) throw err;
+        }
+      }
       if (!isSignedIn()) throw new Error("Not connected. Open Sharpt on PC, or enable Cloud Relay in ⋮ Menu.");
-      if (op === "status") return { engine: "", ready: false, activeTab: null, cloudOnly: true, counts: {} };
+      if (op === "status") return { engine: "cloud-relay", ready: true, activeTab: null, cloudOnly: true, counts: {} };
       if (op === "library_list") return cloudLibraryList(payload);
       if (op === "library_get") return cloudLibraryGet(payload);
       if (op === "library_save") return cloudLibrarySave(payload);
@@ -242,9 +251,11 @@
         const nu = normUrl(u.value || DEFAULT_SUPABASE_URL);
         const nk = (k.value || DEFAULT_SUPABASE_KEY).trim();
         if (!nu || nk.length < 20) { note = "Enter a valid server URL and public key in Advanced."; render(); return; }
-        cfg.url = nu; cfg.anonKey = nk; save();
+        const prevUrl = cfg.url, prevKey = cfg.anonKey;
+        cfg.url = nu; cfg.anonKey = nk;
         busy = true; note = "Connecting…"; render();
-        try { await fn(); note = ok; } catch (e) { note = e.message; }
+        try { await fn(); save(); note = ok; }
+        catch (e) { cfg.url = prevUrl; cfg.anonKey = prevKey; note = e.message; }
         finally { busy = false; render(); }
       };
       const si = el("button", "r-btn is-primary is-sm", busy ? "Connecting…" : "Sign in"); si.type = "button"; si.disabled = busy;
@@ -268,7 +279,11 @@
     codeRow.append(ci, cb);
     const acts = el("div", "r-actions");
     const syncBtn = el("button", "r-btn is-sm", "Find PC"); syncBtn.type = "button";
-    syncBtn.onclick = async () => { const id = await discoverPc(); note = id ? "Found PC! Reload to connect directly." : "No PC heartbeat yet."; render(); };
+    syncBtn.onclick = async () => {
+      try { const id = await discoverPc(); note = id ? "Found PC! Reload to connect directly." : "No PC heartbeat yet."; }
+      catch (e) { note = e.message || "Could not look up PC."; }
+      render();
+    };
     const outBtn = el("button", "r-btn is-sm is-danger", "Sign out"); outBtn.type = "button";
     outBtn.onclick = async () => {
       try { if (cfg.accessToken) await req("/auth/v1/logout", { method: "POST", headers: headers(cfg.accessToken) }); } catch {}

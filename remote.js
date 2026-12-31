@@ -52,7 +52,10 @@
     if (!isPlan && /\b(stats|metrics|kpi|dashboard|analytics|report|boards?|repos?|commits?|pull requests?|pipelines?|revenue|sales|work items?|members|last \d+ days)\b/.test(q + " " + al) && (numLines >= 2 || hasPercent)) {
       return [["Key insights", "Highlight the top 3 insights and anything unusual in these numbers."], ["Risks & gaps", "Point out any missing metrics, risks, or bottlenecks in this data."], ["Next steps", "Suggest 3 concrete action items based on these stats."], ["Explain simply", "Explain what these numbers mean in plain words."]];
     }
-    if (/```|\b(function|const |let |var |def |class |import |SELECT |error|exception|stack trace|debug|fix (?:this )?code|snippet|bug)\b/i.test(a) || /\b(code|bug|regex|sql|script|api|json|html|css|python|javascript)\b/.test(q)) {
+    if (/\b(cart|checkout|delivery|blinkit|swiggy|zomato|irctc|makemytrip|redbus|bookmyshow|goibibo|sold[- ]out|in stock|out of stock|seat availability|ticket|fare|showtime)\b/.test(q + " " + al)) {
+      return [["Compare prices", "Compare the prices, discounts, and value across the available options."], ["Best pick", "Which option looks best overall and why?"], ["Check limits", "Highlight any sold-out items, minimum order, fees, or cancellation rules."], ["Quick checklist", "Give me a short checklist before confirming or paying."]];
+    }
+    if (/```|\b(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=|\bfunction\s*\w*\s*\(|\bdef\s+\w+\s*\(|\bSELECT\b[^\n]+\bFROM\b|=>|\bstack trace\b|\bException:/.test(a) || /\b(?:(?<!(?:promo|dress|qr|zip|pin|coupon) )code|bugs?|debug|regex|sql|api|json|html|css|python|javascript)\b/.test(q)) {
       return [["Explain it", "Explain how this works step by step."], ["Find bugs", "Check this for bugs, edge cases, or performance issues."], ["Add comments", "Add clear short comments to the code."], ["Simplify", "Show a cleaner, simpler version."]];
     }
     if (/\b(pros and cons|compare|vs\.?|versus|difference between|comparison)\b/.test(q) || (/\bpros\b/i.test(a) && /\bcons\b/i.test(a))) {
@@ -125,6 +128,18 @@
   // ---------- Home: a chat with Sharpt on the PC ----------
   let job = null; // the question being answered; a new object each time, so a stopped or late answer is ignored
   const engineName = () => ({ ondevice: "On-device AI", gemini: "Google Gemini", groq: "Groq", openrouter: "OpenRouter", ollama: "Ollama", lmstudio: "LM Studio", localcustom: "Local server" })[pcStatus && pcStatus.engine] || "";
+  const shortTabName = (tab) => {
+    if (!tab) return "";
+    const raw = String(tab.title || "").trim();
+    if (raw && !/^https?:\/\//i.test(raw)) return raw.length > 22 ? raw.slice(0, 21) + "…" : raw;
+    try {
+      const host = new URL(tab.url || raw).hostname.replace(/^www\./i, "");
+      const brand = host.split(".")[0] || host;
+      return brand.charAt(0).toUpperCase() + brand.slice(1);
+    } catch {
+      return "This page";
+    }
+  };
   const pageKind = () => {
     const t = selectedTab || (pcStatus && pcStatus.activeTab);
     return t ? PAGE[t.kind] || PAGE.page : null;
@@ -222,7 +237,7 @@
     thread.forEach((m, i) => { if (m.role === "assistant" && thread[i - 1]?.role === "user") history.push({ role: "user", text: thread[i - 1].text }, { role: "assistant", text: m.text }); });
     if (!again) {
       const page = req.useTab && (selectedTab || (pcStatus && pcStatus.activeTab));
-      const note = req.mode ? (req.mode.type === "plan" ? "Plan a goal" : "Skill: " + req.mode.title) : page ? "With " + pageKind().name + ": " + page.title : "";
+      const note = req.mode ? (req.mode.type === "plan" ? "Plan a goal" : "Skill: " + req.mode.title) : page ? "With " + shortTabName(page) : "";
       thread.push({ role: "user", text: req.text, note });
       keepThread();
     }
@@ -344,7 +359,7 @@
     if (thread.length || job) { const b = el("button", "r-pill"); b.type = "button"; b.append(svg("fresh"), el("span", null, "New chat")); b.onclick = newChat; chips.append(b); }
     const page = pageKind(), curTab = currentTabObj();
     if (page && curTab) {
-      const lbl = selectedTab ? (curTab.title.length > 22 ? curTab.title.slice(0, 21) + "…" : curTab.title) : "This " + page.name;
+      const lbl = selectedTab ? shortTabName(curTab) : "This " + page.name;
       const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("aria-pressed", String(useTab)); b.title = curTab.title;
       b.append(svg(page.icon), el("span", null, lbl));
       b.onclick = () => { useTab = !useTab; paintChips(); };
@@ -368,7 +383,7 @@
       chips.append(b);
     }
     chips.hidden = !client.isConnected();
-    box.placeholder = mode ? (mode.type === "plan" ? "What do you want to get done?" : "Details for " + mode.title + "…") : useTab && page ? "Ask about " + (selectedTab ? curTab.title.slice(0, 26) : "this " + page.name) + "…" : "Ask Sharpt…";
+    box.placeholder = mode ? (mode.type === "plan" ? "What do you want to get done?" : "Details for " + mode.title + "…") : useTab && page ? "Ask about " + (selectedTab ? shortTabName(curTab) : "this " + page.name) + "…" : "Ask Sharpt…";
   }
 
   // Pick any open PC tab or open a link straight on PC to ask tab-related questions
@@ -448,12 +463,14 @@
   }
   // Mobile -> PC hub for Goal Agent routines, Scheduled Tasks & Third-party Apps availability checks
   async function openAgentHub() {
-    sheet.replaceChildren(el("p", "r-empty", "Loading Agent, Tasks & Apps…"));
-    sheetBg.hidden = false;
-    const head = el("div", "r-sheet-head"), x = el("button", "r-btn is-sm", "Close"); x.type = "button"; x.onclick = () => { sheetBg.hidden = true; };
+    let alive = true;
+    const head = el("div", "r-sheet-head"), x = el("button", "r-btn is-sm", "Close"); x.type = "button";
+    x.onclick = () => { alive = false; sheetBg.hidden = true; };
     head.append(el("h3", null, "Agent, Tasks & Apps"), x);
 
     const runSwarm = async (routineId, label) => {
+      if (job) { toast("Wait for the current reply or tap Stop first."); return; }
+      alive = false;
       sheetBg.hidden = true;
       if (activeTab !== "home") setTab("home");
       thread.push({ role: "user", text: "Run team routine: " + label, note: "Team Swarm on PC" });
@@ -490,19 +507,36 @@
       tBtn.disabled = true; tBtn.textContent = "Adding…";
       try {
         await client.call("task_create", { what: val, kind: "custom", repeat: "daily", time: "09:00", web: /\b(news|price|weather|latest|flight|ticket|train)\b/i.test(val) }, 15000);
-        toast("Scheduled on your PC"); tInp.value = ""; openAgentHub();
+        toast("Scheduled on your PC"); tInp.value = "";
+        if (alive && !sheetBg.hidden) openAgentHub();
       } catch (e) { toast(e.message || "Could not create task."); }
       finally { tBtn.disabled = false; tBtn.textContent = "Add"; }
     };
     addRow.append(tInp, tBtn); addPad.append(addRow); addBox.append(addPad);
 
-    const tWrap = el("div", "r-card"), aWrap = el("div", "r-card");
-    try {
-      const [tRes, aRes] = await Promise.all([
-        client.call("tasks_list", {}, 15000).catch(() => ({ tasks: [] })),
-        client.call("apps_list", {}, 15000).catch(() => ({ apps: [] }))
-      ]);
-      const tList = tRes.tasks || [];
+    const tWrap = el("div", "r-card"); tWrap.append(el("p", "r-empty", "Loading PC tasks…"));
+    const aWrap = el("div", "r-card"); aWrap.append(el("p", "r-empty", "Loading apps…"));
+
+    // Render immediately so Close & Team routines stay instant while RPCs load
+    sheet.replaceChildren(
+      head,
+      el("div", "r-head-lbl h-lbl", "Team routines (runs on PC)"), rCard,
+      el("div", "r-head-lbl h-lbl", "PC scheduled tasks"), addBox, tWrap,
+      el("div", "r-head-lbl h-lbl", "Apps & availability (opens on PC)"), aWrap
+    );
+    sheetBg.hidden = false;
+
+    const [tRes, aRes] = await Promise.all([
+      client.call("tasks_list", {}, 15000).then((d) => ({ data: d })).catch((e) => ({ error: e.message || "Could not load PC tasks." })),
+      client.call("apps_list", {}, 15000).then((d) => ({ data: d })).catch((e) => ({ error: e.message || "Could not load apps." }))
+    ]);
+    if (!alive || sheetBg.hidden) return;
+
+    tWrap.replaceChildren();
+    if (tRes.error) {
+      tWrap.append(el("p", "r-empty", tRes.error));
+    } else {
+      const tList = (tRes.data && tRes.data.tasks) || [];
       if (!tList.length) tWrap.append(el("p", "r-empty", "No scheduled tasks on your PC yet."));
       tList.forEach((t) => {
         const row = el("div", "r-row"), m = el("div", "r-row-meta");
@@ -510,39 +544,44 @@
         const rb = el("button", "r-btn is-sm is-primary", t.running ? "Running" : "Run"); rb.type = "button"; rb.disabled = !!t.running;
         rb.onclick = async (e) => {
           e.stopPropagation(); rb.disabled = true; rb.textContent = "Running…";
-          try { await client.call("task_run", { id: t.id }, 180000); toast("Task finished on PC"); openAgentHub(); }
-          catch (err) { toast(err.message || "Task failed on PC."); rb.disabled = false; rb.textContent = "Run"; }
+          try {
+            const out = await client.call("task_run", { id: t.id }, 180000);
+            if (out?.awaitingApproval) toast(out.text || "Needs your OK on PC.");
+            else if (out?.queued) toast("Queued for your PC.");
+            else toast("Task finished on PC");
+            if (alive && !sheetBg.hidden) openAgentHub();
+          } catch (err) { toast(err.message || "Task failed on PC."); rb.disabled = false; rb.textContent = "Run"; }
         };
         row.append(svg("spark"), m, rb); tWrap.append(row);
       });
+    }
 
-      const aList = aRes.apps || [];
-      aList.slice(0, 8).forEach((app) => {
+    aWrap.replaceChildren();
+    if (aRes.error) {
+      aWrap.append(el("p", "r-empty", aRes.error));
+    } else {
+      const aList = (aRes.data && aRes.data.apps) || [];
+      if (!aList.length) aWrap.append(el("p", "r-empty", "No apps available from PC."));
+      aList.forEach((app) => {
         const row = el("div", "r-row"), m = el("div", "r-row-meta");
         m.append(el("strong", null, app.name), el("span", null, app.does));
         const ob = el("button", "r-btn is-sm", "Open"); ob.type = "button";
         ob.onclick = async () => {
+          if (ob.disabled) return;
+          ob.disabled = true; ob.textContent = "Opening…";
           try {
             const opened = await client.call("open_tab", { url: app.url, activate: true }, 15000);
-            selectedTab = { id: opened.id, title: opened.title || app.name, url: opened.url, kind: "page" };
-            useTab = true; sheetBg.hidden = true;
-            toast("Opened " + app.name + " on PC — tap Check availability");
+            selectedTab = { id: opened.id, title: app.name, url: opened.url, kind: "page" };
+            useTab = true; alive = false; sheetBg.hidden = true;
+            toast("Opened " + app.name + " on PC — tap Send to check");
             if (activeTab !== "home") setTab("home"); else paintHome();
             fill("Check availability, prices, timings, and sold-out status on this " + app.name + " page. Do not guess missing details.");
           } catch (err) { toast(err.message || "Could not open app on PC."); }
+          finally { ob.disabled = false; ob.textContent = "Open"; }
         };
         row.append(svg("globe"), m, ob); aWrap.append(row);
       });
-    } catch (e) {
-      tWrap.append(el("p", "r-empty", e.message));
     }
-
-    sheet.replaceChildren(
-      head,
-      el("div", "r-head-lbl h-lbl", "Team routines (runs on PC)"), rCard,
-      el("div", "r-head-lbl h-lbl", "PC scheduled tasks"), addBox, tWrap,
-      ...(aWrap.childNodes.length ? [el("div", "r-head-lbl h-lbl", "Apps & availability (opens on PC)"), aWrap] : [])
-    );
   }
 
   function useSkill(it) { mode = { type: "skill", id: it.id, title: it.title }; sheetBg.hidden = true; if (activeTab !== "home") setTab("home"); else paintChips(); box.focus(); }
