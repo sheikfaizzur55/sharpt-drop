@@ -106,7 +106,7 @@
   let cleared = false;
   function openPage(href) {
     const frame = document.createElement("iframe");
-    frame.title = "Sharpt Drop page"; frame.src = href;
+    frame.title = "Buddy page"; frame.src = href;
     $("page").replaceChildren(frame);
     open("page");
   }

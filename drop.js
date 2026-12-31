@@ -63,7 +63,7 @@
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         rpcWait.delete(id);
-        reject(new Error("Sharpt PC took too long to answer. Make sure Sharpt is open on your PC."));
+        reject(new Error("Your PC took too long to answer. Make sure Buddy is open on your PC."));
       }, timeoutMs || 45000);
       rpcWait.set(id, { resolve, reject, timer });
       try { conn.send({ kind: "rpc_req", id, op, payload: payload || {} }); }
@@ -96,7 +96,7 @@
     // A blocked or unreachable server raises no error of its own, so say something after a while
     setTimeout(() => {
       if (peer.open || conn || peer.destroyed || !/^(Starting|Connecting)/.test($("status").textContent)) return;
-      say(isPC ? "Can't reach the pairing server. Reload Sharpt on chrome://extensions, then open this again. If it stays, this network may block 0.peerjs.com."
+      say(isPC ? "Can't reach the pairing server. Reload Buddy on chrome://extensions, then open this again. If it stays, this network may block 0.peerjs.com."
         : "Can't reach the pairing server. Check your connection and reload this page.");
     }, 10000);
 

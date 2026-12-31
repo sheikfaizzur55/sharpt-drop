@@ -49,7 +49,7 @@ window.SharptPhoneString = (host) => {
     try { const next = await client.call("home_do", Object.assign({ act }, more), 12000); acts++; return next; }
     catch (e) { acts++; throw e; }
   }
-  const failed = (e) => { host.toast((e && e.message) || "Couldn't reach Sharpt on your PC."); paint("", true); };
+  const failed = (e) => { host.toast((e && e.message) || "Couldn't reach Buddy on your PC."); paint("", true); };
 
   // ---------- The string ----------
   const gotIt = () => quiet("Got it", async () => { try { note = null; take(await change("known")); paint("add", true); } catch (e) { failed(e); } }, "Got it, hide the examples", "gotit");
@@ -248,7 +248,7 @@ window.SharptPhoneString = (host) => {
       take(next);
       if (form === mine) closeForm();
       paint("", true);
-    } catch (e) { if (form === mine) stop((e && e.message) || "Couldn't reach Sharpt on your PC."); else failed(e); }
+    } catch (e) { if (form === mine) stop((e && e.message) || "Couldn't reach Buddy on your PC."); else failed(e); }
   }
 
   // ---------- Paint ----------

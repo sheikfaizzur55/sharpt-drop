@@ -97,7 +97,7 @@
       };
       rec.onerror = (e) => {
         listening = false;
-        const msg = e.error === "not-allowed" ? "Allow microphone permission in your browser to talk to Sharpt."
+        const msg = e.error === "not-allowed" ? "Allow microphone permission in your browser to talk to Buddy."
           : e.error === "no-speech" ? "Didn't catch anything — tap the mic and try again."
             : "Mic error: " + e.error;
         onError && onError(msg);
@@ -163,7 +163,7 @@
     const botBar = el("label", "v-toggle");
     speakChk = el("input"); speakChk.type = "checkbox"; speakChk.checked = autoSpeak;
     speakChk.onchange = () => { autoSpeak = speakChk.checked; try { localStorage.setItem(AUTO_SPEAK_KEY, autoSpeak ? "1" : "0"); } catch {} };
-    botBar.append(speakChk, el("span", null, "Read Sharpt's replies aloud"));
+    botBar.append(speakChk, el("span", null, "Read Buddy's replies aloud"));
 
     overlay.append(top, mid, botBar);
     document.body.append(overlay);

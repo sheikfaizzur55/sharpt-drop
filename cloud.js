@@ -121,7 +121,7 @@
   async function redeemCode(code) {
     if (!isSignedIn()) throw new Error("Sign in first, then enter the 6-digit code.");
     const c = String(code || "").replace(/\D/g, "").slice(0, 6);
-    if (c.length !== 6) throw new Error("Enter the 6-digit code from Sharpt PC.");
+    if (c.length !== 6) throw new Error("Enter the 6-digit code from Buddy on your PC.");
     const tok = await ensureToken();
     const pid = await req("/rest/v1/rpc/redeem_pair_code", { method: "POST", headers: headers(tok), body: JSON.stringify({ p_code: c }) });
     if (!/^drop-[0-9a-f]{32}$/.test(String(pid || ""))) throw new Error("Invalid or expired pairing code.");
@@ -199,9 +199,9 @@
       if (cur?.status === "awaiting_approval") return { text: cur.result?.message || "This action needs your approval before running.", awaitingApproval: true, jobId: job.id };
       if (cur?.status === "failed") throw new Error(cur.error || "PC action failed.");
     }
-    if (op === "ask") return { text: "Queued for your PC via Cloud Relay. Sharpt will process this automatically as soon as your PC wakes up.", queued: true };
+    if (op === "ask") return { text: "Queued for your PC via Cloud Relay. Buddy will process this automatically as soon as your PC wakes up.", queued: true };
     if (op === "task_run" || op === "swarm_run") return { text: "Queued for your PC via Cloud Relay.", queued: true, jobId: job.id };
-    throw new Error("Queued for your PC — it will run automatically when Sharpt opens on your PC.");
+    throw new Error("Queued for your PC — it will run automatically when Buddy opens on your PC.");
   }
 
   // Wrap SharptDropClient so Home & Library get hybrid PeerJS -> Cloud Relay fallback transparently!
@@ -216,7 +216,7 @@
           if (!isSignedIn() || !/disconnect|closed|not connected|timeout/i.test(String(err?.message || ""))) throw err;
         }
       }
-      if (!isSignedIn()) throw new Error("Not connected. Open Sharpt on PC, or enable Cloud Relay in ⋮ Menu.");
+      if (!isSignedIn()) throw new Error("Not connected. Open Buddy on your PC, or enable Cloud Relay in ⋮ Menu.");
       if (op === "status") return { engine: "cloud-relay", ready: true, activeTab: null, cloudOnly: true, counts: {} };
       if (op === "library_list") return cloudLibraryList(payload);
       if (op === "library_get") return cloudLibraryGet(payload);
