@@ -130,9 +130,55 @@
     }
   });
 
+  // What went wrong with the PC, in one place that is on every tab: a dropped connection, or something that didn't get through.
+  // It stays until it works or is closed; closing it hides only this problem, and a new one shows again
+  const sync = (() => {
+    const bar = el("section", "r-sync"), words = el("div", "r-sync-words"), title = el("strong"), text = el("span"), again = el("button", "r-btn is-primary", "Retry"), x = el("button", "r-sync-x");
+    const bad = new Map(); // what -> { title, text, retry }
+    let lost = false, closed = "", trying = false;
+    bar.hidden = true; bar.setAttribute("aria-label", "Connection to your PC"); words.setAttribute("role", "status");
+    again.type = x.type = "button"; x.append(svg("close")); x.setAttribute("aria-label", "Dismiss"); x.title = "Dismiss";
+    words.append(title, text); bar.append(words, again, x);
+    document.querySelector(".appbar").after(bar);
+    const now = () => {
+      if (lost) return activeTab === "drop" ? null : { key: "lost", title: "Connection to your PC dropped", text: "Trying again. Keep Buddy open on your PC." }; // Drop has its own line with Retry
+      if (!client.isConnected()) return null;
+      const mine = (b) => /^(?:act:|capture)/.test(b[0]), first = [...bad].sort((a, b) => mine(b) - mine(a))[0]; // what the person did comes first
+      return first ? { key: [...bad.keys()].join(), title: first[1].title, text: first[1].text } : null;
+    };
+    function paint() {
+      const p = now();
+      document.body.classList.toggle("sync-lost", !!p && p.key === "lost" && closed !== p.key);
+      bar.hidden = !p || closed === p.key;
+      again.disabled = trying; again.textContent = trying ? "Trying\u2026" : "Retry";
+      if (!p) return;
+      if (title.textContent !== p.title) title.textContent = p.title;
+      if (text.textContent !== p.text) text.textContent = p.text;
+    }
+    x.onclick = () => { const p = now(); closed = p ? p.key : ""; paint(); };
+    again.onclick = async () => {
+      trying = true; paint();
+      if (lost) { client.retry(); await new Promise((r) => setTimeout(r, 4000)); }
+      else await Promise.allSettled([...bad.values()].map((b) => b.retry()));
+      trying = false; paint();
+    };
+    return {
+      paint,
+      conn(ready) { if (ready) { lost = false; if (closed === "lost") closed = ""; } paint(); },
+      drop() { lost = true; paint(); },
+      failed(what, name, e, retry) {
+        const said = (e && e.message) || "Couldn't reach Buddy on your PC.";
+        if (!client.isConnected() && !/^(?:act:|capture)/.test(what)) return; // the dropped connection already says it
+        bad.set(what, { title: name, text: /^Unsupported remote action/.test(said) ? "Buddy on your PC is an older version. Update and reload it there." : said, retry });
+        paint();
+      },
+      synced(what) { if (!bad.delete(what)) return; if (!bad.size && closed !== "lost") closed = ""; paint(); }
+    };
+  })();
+
   // The string, Due today and Read later, as on Home in the side panel (string.js). The PC keeps them
   const str = window.SharptPhoneString ? window.SharptPhoneString({
-    client, toast,
+    client, toast, failed: sync.failed, synced: sync.synced,
     pcTab: () => pcStatus && pcStatus.activeTab,
     openSheet: (...nodes) => { sheet.replaceChildren(...nodes); sheet.scrollTop = 0; sheetBg.hidden = false; },
     closeSheet: () => { sheetBg.hidden = true; },
@@ -141,7 +187,7 @@
 
   // Approvals and goals from the Hub on the PC (hub.js)
   const hub = window.BuddyPhoneHub ? window.BuddyPhoneHub({
-    client, toast,
+    client, toast, failed: sync.failed, synced: sync.synced,
     openSheet: (...nodes) => { sheet.replaceChildren(...nodes); sheet.scrollTop = 0; sheetBg.hidden = false; },
     closeSheet: () => { sheetBg.hidden = true; },
     onChange: () => { if (activeTab === "home") paintChips(); }
@@ -152,6 +198,7 @@
     document.body.dataset.rtab = name;
     try { localStorage.setItem("sharpt-tab", name); } catch { /* not kept */ }
     navBtns.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.rtab === name)));
+    sync.paint();
     if (name === "home") { paintHome(); refreshStatus(); }
     if (name === "agent") openAgentHub();
     if (name === "library") { renderLibrary(); refreshLibrary(); }
@@ -163,8 +210,8 @@
     if (!client.isConnected()) return;
     if (str) str.refresh();
     if (hub) hub.refresh();
-    try { pcStatus = await client.call("status", {}, 12000); if (activeTab === "home") paintHome(); }
-    catch (e) { /* keep old status */ }
+    try { pcStatus = await client.call("status", {}, 12000); sync.synced("status"); if (activeTab === "home") paintHome(); }
+    catch (e) { sync.failed("status", "Couldn't sync with your PC", e, refreshStatus); } // the old status stays
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && activeTab === "home") refreshStatus(); });
 
@@ -339,6 +386,31 @@
     return n;
   }
 
+  // Quick capture: a note or link goes to the Library on the PC. Built once, so a redraw never clears what is being typed
+  const cap = el("section", "r-card h-cap"), capBox = el("textarea", "r-textarea"), capSave = el("button", "r-btn is-primary", "Save to PC"), capFile = el("button", "r-btn", "Photo or file");
+  {
+    const head = el("h3", null, "Quick capture"), row = el("div", "r-actions");
+    cap.setAttribute("aria-label", "Quick capture"); capBox.rows = 2; capBox.placeholder = "Note, link or something to follow up"; capBox.setAttribute("aria-label", "Note or link to save on your PC");
+    capSave.type = capFile.type = "button"; capSave.disabled = true;
+    capBox.addEventListener("input", () => { capSave.disabled = !capBox.value.trim(); });
+    capSave.onclick = () => capture(); capFile.onclick = () => setTab("drop");
+    row.append(capSave, capFile); cap.append(head, capBox, row);
+  }
+  let capturing = false;
+  async function capture() {
+    const text = capBox.value.trim();
+    if (!text || capturing) { if (!text) sync.synced("capture"); return; }
+    capturing = true; capSave.disabled = true; capSave.textContent = "Saving\u2026";
+    try {
+      await client.call("library_save", { text }, 15000);
+      if (capBox.value.trim() === text) capBox.value = "";
+      sync.synced("capture"); toast("Saved to your PC Library");
+    } catch (e) { sync.failed("capture", "Your note isn't saved yet", e, capture); } // the words stay in the box
+    capturing = false; capSave.textContent = "Save to PC"; capSave.disabled = !capBox.value.trim();
+  }
+
+  // Home stays on asking, what needs an OK, and capture. The rest is one tap away and stays open once opened
+  let moreOpen = false;
   function starters() {
     const wrap = el("div", "h-start");
     wrap.append(el("h2", null, "What can I help with?"));
@@ -350,13 +422,18 @@
       rows.forEach(([name, text]) => { const b = el("button", "r-row"); b.type = "button"; b.append(svg(icon), el("span", null, name)); b.onclick = () => pick(text); card.append(b); });
       return card;
     };
+    if (hub) wrap.append(hub.view("ok"));
+    wrap.append(cap);
+    const more = el("details", "h-more"), sum = el("summary"), inside = el("div", "h-more-in");
+    more.open = moreOpen; more.addEventListener("toggle", () => { moreOpen = more.open; });
+    sum.append(el("strong", null, "More"), el("span", null, "Goals, reminders, this page and ideas")); more.append(sum, inside);
     const page = pageKind(), curTab = currentTabObj();
+    if (hub) inside.append(hub.view("goals"));
     if (page && curTab) {
-      wrap.append(el("div", "r-head-lbl h-lbl", selectedTab ? "Selected PC tab" : "Open on your PC"), el("p", "h-page", curTab.title));
-      wrap.append(list(page.icon, page.rows, (text) => { useTab = true; paintChips(); send({ text, useTab: true, tabId: selectedTab ? selectedTab.id : undefined }); }));
+      inside.append(el("div", "r-head-lbl h-lbl", selectedTab ? "Selected PC tab" : "Open on your PC"), el("p", "h-page", curTab.title));
+      inside.append(list(page.icon, page.rows, (text) => { useTab = true; paintChips(); send({ text, useTab: true, tabId: selectedTab ? selectedTab.id : undefined }); }));
     }
-    if (hub) wrap.append(hub.view());
-    if (str) wrap.append(str.view());
+    if (str) inside.append(str.view());
     const tabs = el("div", "r-tabs");
     CATS.forEach((c) => {
       const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("aria-pressed", String(allCat === c.id));
@@ -365,21 +442,22 @@
       tabs.append(b);
     });
     const cat = CATS.find((c) => c.id === allCat) || CATS[0];
-    wrap.append(tabs, list(cat.icon, cat.rows, (text) => {
+    inside.append(tabs, list(cat.icon, cat.rows, (text) => {
       if (text === "__PLAN__") { mode = { type: "plan" }; paintChips(); box.focus(); } else fill(text);
     }));
+    wrap.append(more);
     return wrap;
   }
 
   function paintLog(toEnd) {
-    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80, was = log.scrollTop;
+    const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80, was = log.scrollTop, writing = document.activeElement === capBox;
     log.replaceChildren();
     if (!client.isConnected()) {
       const off = el("div", "r-banner is-off"), m = el("div", "r-banner-meta"), b = el("button", "r-btn is-sm is-primary", "Connect"); b.type = "button"; b.onclick = () => setTab("drop");
       m.append(el("strong", null, "Not connected to your PC"), el("span", null, "On your PC, open Buddy, then Phone."));
       off.append(m, b); log.append(off);
     }
-    if (!thread.length && !job) { if (client.isConnected()) log.append(starters()); log.scrollTop = was; return; }
+    if (!thread.length && !job) { if (client.isConnected()) log.append(starters()); log.scrollTop = was; if (writing && capBox.isConnected) capBox.focus({ preventScroll: true }); return; }
     thread.forEach((m, i) => log.append(bubble(m, i)));
     if (job) {
       const w = el("div", "msg h-wait"); w.setAttribute("aria-label", "Buddy is working on it"); w.append(el("i"), el("i"), el("i")); log.append(w);
@@ -454,7 +532,7 @@
     }
     if ((thread.length || job) && hub && hub.count()) {
       const n = hub.count(), b = el("button", "r-pill"); b.type = "button";
-      b.append(svg("bell"), el("span", null, "Approvals " + n)); b.setAttribute("aria-label", n + " waiting for your OK");
+      b.append(svg("bell"), el("span", null, "Needs your OK " + n)); b.setAttribute("aria-label", n + " need your OK");
       b.onclick = hub.openSheet; chips.append(b);
     }
     const page = pageKind(), curTab = currentTabObj();
@@ -896,7 +974,12 @@
     libPane.append(card);
   }
 
+  let linked = false, paired = false;
+  try { paired = !!localStorage.getItem("drop-host"); } catch { /* not kept */ }
+  setTimeout(() => { if (paired && !linked && !client.isConnected()) sync.drop(); }, 10000); // opened, and the PC never answered
   client.onConn((ready) => {
+    if (ready) linked = true; else if (linked) sync.drop();
+    sync.conn(ready);
     if (activeTab === "home") { paintHome(); if (ready) refreshStatus(); }
     if (activeTab === "agent") openAgentHub();
     if (activeTab === "library") { renderLibrary(); if (ready) refreshLibrary(); }

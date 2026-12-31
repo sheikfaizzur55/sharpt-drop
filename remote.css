@@ -261,3 +261,29 @@ body:not(.page) { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
 .h-chips .r-pill span { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .remote-pane .r-pill { height: 36px; }
 .r-pill svg { flex: none; width: 15px; height: 15px; }
+
+/* What went wrong with the PC: under the top bar, on every tab */
+.r-sync { display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 8px 4px 8px 12px; border: 1px solid #d97706; border-radius: 14px; background: rgba(245, 158, 11, 0.1); color: var(--fg); }
+.r-sync[hidden] { display: none; }
+.r-sync-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.r-sync-words strong { font-size: 14px; line-height: 18px; }
+.r-sync-words span { font-size: 13px; line-height: 17px; overflow-wrap: anywhere; }
+.r-sync .r-btn { min-height: 44px; }
+.r-sync-x { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: none; color: inherit; cursor: pointer; }
+.r-sync-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+body.sync-lost :is(.remote-pane, .h-log) > .r-banner.is-off { display: none; }
+
+/* Home: quick capture, and everything else behind More */
+.h-cap { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; }
+.h-cap h3 { margin: 0; font-size: 15px; line-height: 20px; font-weight: 600; }
+.h-cap .r-textarea { min-height: 64px; font-size: 16px; }
+.h-cap .r-btn { min-height: 44px; }
+.h-cap .r-btn:disabled { cursor: default; }
+.h-more > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; border-radius: 14px; cursor: pointer; list-style: none; }
+.h-more > summary::-webkit-details-marker { display: none; }
+.h-more > summary strong { font-size: 15px; }
+.h-more > summary span { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.h-more > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.h-more[open] > summary::after { margin-top: 4px; transform: rotate(225deg); }
+.h-more-in { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+:is(.r-sync, .h-cap, .h-more) :is(button, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

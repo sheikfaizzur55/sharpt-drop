@@ -74,6 +74,7 @@
     call: rpcCall,
     isConnected: () => connState,
     onConn: (fn) => { again_cbs.push(fn); fn(connState); },
+    retry: () => { if (conn) return; if (!peer || peer.destroyed) location.reload(); else reconnect(0); },
     sendText: (t) => { if (typeof t === "string" && t.trim()) deliver(t); }
   };
 

@@ -5,8 +5,14 @@ window.BuddyPhoneHub = (host) => {
   "use strict";
   const client = host.client;
   let data = null; // what the PC sent last: { pending, approvals, goals }
+  let missed = false; // the last try got no answer
   let views = [], shown = "", acts = 0, allWaiting = false, allGoals = false;
   const open = new Set(), busy = new Set(); // drafts shown in full, and items being changed
+  const undone = new Map(); // id -> is a change that failed still to be done?
+  const NOTHING = "All caught up \u2014 nothing needs your OK.";
+  // The same words as in Buddy Hub on the PC (ACTION_LABELS in hub/app.js)
+  const ACTIONS = { send_email: "Draft email \u00b7 never sends automatically", draft_email: "Draft email", create_event: "Create calendar event", update: "Update item", create_task: "Create task", delete: "Delete item", read: "Read items", read_notes: "Scan saved notes" };
+  const actionName = (a) => (Object.prototype.hasOwnProperty.call(ACTIONS, a) ? ACTIONS[a] : String(a || "").replace(/_/g, " "));
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
   const button = (cls, text, focus, label, run) => {
@@ -17,26 +23,30 @@ window.BuddyPhoneHub = (host) => {
 
   function take(next) {
     if (!next || !Array.isArray(next.approvals) || !Array.isArray(next.goals)) return;
-    data = next; paint(); host.onChange();
+    data = next; missed = false;
+    undone.forEach((still, id) => { if (!still(next)) { undone.delete(id); host.synced("act:" + id); } }); // it did arrive, or was answered on the PC
+    paint(); host.onChange();
   }
   async function refresh() {
     const was = acts;
-    try { const next = await client.call("hub_get", {}, 12000); if (acts === was) take(next); }
-    catch { /* an older Buddy on the PC doesn't have it, or it is asleep: keep what is shown */ }
+    try { const next = await client.call("hub_get", {}, 12000); if (acts === was) take(next); host.synced("hub"); }
+    catch (e) { missed = true; paint(); host.failed("hub", "Couldn't refresh your approvals", e, refresh); }
   }
-  async function change(id, op, payload, done, focus) {
+  async function change(id, op, payload, done, focus, what, still) {
     if (busy.has(id)) return;
     busy.add(id); acts++; paint("", true);
-    try { const next = await client.call(op, payload, 12000); busy.delete(id); take(next); host.toast(done); }
-    catch (e) { host.toast((e && e.message) || "Couldn't reach Buddy on your PC."); }
+    try { const next = await client.call(op, payload, 12000); busy.delete(id); undone.delete(id); host.synced("act:" + id); take(next); host.toast(done); }
+    catch (e) { undone.set(id, still); host.failed("act:" + id, what, e, () => change(id, op, payload, done, focus, what, still)); }
     finally { busy.delete(id); acts++; paint(focus, true); }
-    refresh();
+    await refresh();
   }
 
   function approval(a) {
-    const box = el("li", "hub-item"), off = busy.has(a.id);
-    box.append(el("h3", "", a.title));
+    const box = el("li", "hub-item"), off = busy.has(a.id), tags = el("p", "hub-tags");
+    tags.append(el("span", "hub-tag", actionName(a.action))); if (a.example) tags.append(el("span", "hstr-tag", "Example"));
+    box.append(tags, el("h3", "", a.title));
     if (a.reason) box.append(el("p", "hub-why", a.reason));
+    if (a.source) box.append(el("p", "hub-why", "Source \u00b7 " + a.source));
     if (a.draft) {
       const full = open.has(a.id), long = a.draft.length > 160 || a.draft.split("\n").length > 4;
       box.append(el("p", "hub-draft" + (full || !long ? "" : " is-cut"), a.draft));
@@ -45,9 +55,10 @@ window.BuddyPhoneHub = (host) => {
         more.setAttribute("aria-expanded", String(full)); box.append(more);
       }
     }
-    const row = el("div", "hub-acts");
-    const no = button("hstr-btn", "Deny", "no:" + a.id, "Deny: " + a.title, () => change(a.id, "approval_set", { id: a.id, decision: "denied" }, "Denied", "waiting"));
-    const yes = button("hstr-btn is-main", "Approve", "yes:" + a.id, "Approve: " + a.title, () => change(a.id, "approval_set", { id: a.id, decision: "approved" }, "Approved. It's in Due today in Buddy Hub", "waiting"));
+    box.append(el("p", "hub-note", "Approve saves a draft to Due today. Nothing is sent automatically. Deny skips it permanently."));
+    const row = el("div", "hub-acts"), waits = (d) => d.approvals.some((x) => x.id === a.id);
+    const no = button("hstr-btn", "Deny", "no:" + a.id, "Deny: " + a.title, () => change(a.id, "approval_set", { id: a.id, decision: "denied" }, "Denied. Skipped for good", "waiting", "Deny didn't reach your PC", waits));
+    const yes = button("hstr-btn is-main", "Approve", "yes:" + a.id, "Approve: " + a.title, () => change(a.id, "approval_set", { id: a.id, decision: "approved" }, "Draft saved to Due today", "waiting", "Approve didn't reach your PC", waits));
     no.disabled = yes.disabled = off;
     row.append(no, yes); box.append(row);
     return box;
@@ -56,7 +67,7 @@ window.BuddyPhoneHub = (host) => {
     const row = el("li", "hub-goal"), words = el("div"), paused = g.status === "paused";
     words.append(el("h3", "", g.title), el("p", "", (paused ? "Paused" : "Active") + (g.schedule ? " · " + g.schedule : "")));
     const b = button("hstr-quiet", paused ? "Resume" : "Pause", "goal:" + g.id, (paused ? "Resume " : "Pause ") + g.title,
-      () => change(g.id, "goal_set", { id: g.id, status: paused ? "active" : "paused" }, paused ? "Goal resumed" : "Goal paused", "goal:" + g.id));
+      () => change(g.id, "goal_set", { id: g.id, status: paused ? "active" : "paused" }, paused ? "Goal resumed" : "Goal paused", "goal:" + g.id, (paused ? "Resume" : "Pause") + " didn't reach your PC", (d) => d.goals.some((x) => x.id === g.id && x.status === g.status)));
     b.disabled = busy.has(g.id);
     row.append(words, b);
     return row;
@@ -70,19 +81,19 @@ window.BuddyPhoneHub = (host) => {
     if (list.length > limit) c.append(button("hstr-quiet hub-all", all ? "Show less" : "See all " + list.length, focus + "-all", "", toggle));
     return c;
   }
-  function parts() {
-    const out = [];
-    if (data.approvals.length) {
-      const c = card("Waiting for your OK", String(data.pending || data.approvals.length), data.approvals, approval, 2, allWaiting, () => { allWaiting = !allWaiting; paint("waiting-all", true); }, "waiting");
-      c.append(el("p", "hub-note", "Nothing is sent. Approve adds it to Due today in Buddy Hub on your PC."));
+  function parts(only) { // only: "ok" or "goals"; nothing means both
+    const out = [], list = data ? data.approvals : [];
+    if (only !== "goals") {
+      const c = card("Needs your OK", list.length ? String(data.pending || list.length) : "", list, approval, 2, allWaiting, () => { allWaiting = !allWaiting; paint("waiting-all", true); }, "waiting");
+      // "All caught up" is only said when the PC said so
+      if (!list.length) c.append(el("p", "hub-none", data ? NOTHING : missed ? "Your approvals show here once your PC answers." : "Checking your PC\u2026"));
       out.push(c);
     }
-    if (data.goals.length) out.push(card("Goals", "", data.goals, goal, 3, allGoals, () => { allGoals = !allGoals; paint("goals-all", true); }, "goals"));
+    if (only !== "ok" && data && data.goals.length) out.push(card("Goals", "", data.goals, goal, 3, allGoals, () => { allGoals = !allGoals; paint("goals-all", true); }, "goals"));
     return out;
   }
   function paint(focus, force) {
-    if (!data) return;
-    const key = JSON.stringify(data);
+    const key = JSON.stringify([data, missed && !data]);
     if (key === shown && !force) return; // a background refresh never takes the place someone is at
     shown = key;
     views = views.filter((v) => v.isConnected || v.dataset.isNew);
@@ -90,23 +101,22 @@ window.BuddyPhoneHub = (host) => {
   }
   function draw(v, focus) {
     if (!focus && v.contains(document.activeElement)) focus = document.activeElement.dataset.focus;
-    v.replaceChildren(...parts());
-    if (v.dataset.sheet && !data.approvals.length) v.prepend(el("p", "r-empty", "Nothing is waiting for you."));
+    v.replaceChildren(...parts(v.dataset.only));
     const find = (f) => [...v.querySelectorAll("[data-focus]")].find((n) => n.dataset.focus === f);
     const at = focus && (find(focus) || find("waiting") || find("goals"));
     if (at) at.focus({ preventScroll: true });
   }
-  function view(inSheet) {
-    const v = el("div", "hstr hub"); if (inSheet) v.dataset.sheet = "1";
+  function view(only) {
+    const v = el("div", "hstr hub"); v.dataset.only = only || "";
     v.dataset.isNew = "1"; views.push(v);
-    if (data) draw(v);
+    draw(v);
     requestAnimationFrame(() => { delete v.dataset.isNew; });
     return v;
   }
   function openSheet() {
     const head = el("div", "r-sheet-head"), x = el("button", "r-btn is-sm", "Close"); x.type = "button"; x.addEventListener("click", host.closeSheet);
     head.append(el("h3", "", "Approvals and goals"), x);
-    host.openSheet(head, view(true));
+    host.openSheet(head, view());
     refresh();
   }
   setInterval(() => { if (!document.hidden && client.isConnected() && !busy.size && views.some((v) => v.isConnected)) refresh(); }, 30000);

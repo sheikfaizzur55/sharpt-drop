@@ -41,8 +41,8 @@ window.SharptPhoneString = (host) => {
   }
   async function refresh() {
     const was = acts;
-    try { const next = await client.call("home_get", {}, 12000); if (acts === was) take(next); }
-    catch { /* an older Sharpt on the PC doesn't have it, or it is asleep: keep what is shown */ }
+    try { const next = await client.call("home_get", {}, 12000); if (acts === was) take(next); host.synced("home"); }
+    catch (e) { host.failed("home", "Couldn't refresh your reminders", e, refresh); } // what is shown stays
   }
   async function change(act, more) {
     acts++;
