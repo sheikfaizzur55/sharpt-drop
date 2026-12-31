@@ -21,7 +21,7 @@
     try { p = JSON.parse(localStorage.getItem("sharpt-profile")) || {}; } catch { /* no profile */ }
     const name = String(p.name || "").trim();
     const h1 = document.querySelector(".appbar .title h1");
-    if (h1) h1.textContent = name || "Sharpt Buddy";
+    if (h1) h1.textContent = name || "Buddy";
     const photo = typeof p.photo === "string" && SAFE_PHOTO.test(p.photo) ? p.photo : "";
     const avatar = window.SharptAvatars?.get(p.avatar);
     if (photo) {

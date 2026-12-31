@@ -18,7 +18,7 @@
   const KEY = "sharpt-cloud-cfg";
   const DEFAULT_SUPABASE_URL = "https://qksuxvbqbwokevcryrpx.supabase.co";
   const DEFAULT_SUPABASE_KEY = "sb_publishable_1dfmhuUXTvlkjIU60_pW6w_e64ZaxGv";
-  const ALLOWED_OPS = new Set(["status", "ask", "ask_stop", "library_list", "library_get", "library_save", "library_delete", "open_tab", "agent_plan", "tabs_list", "switch_tab", "tasks_list", "task_run", "task_create", "swarm_run", "apps_list", "home_get", "home_do"]);
+  const ALLOWED_OPS = new Set(["status", "ask", "ask_stop", "library_list", "library_get", "library_save", "library_delete", "open_tab", "agent_plan", "tabs_list", "switch_tab", "tasks_list", "task_run", "task_create", "swarm_run", "apps_list", "home_get", "home_do", "engines_list", "engine_set"]);
 
   let cfg = load();
   let refreshPromise = null;

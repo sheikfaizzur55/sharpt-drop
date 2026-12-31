@@ -1,4 +1,4 @@
-// Sharpt Drop Remote (Phone side): Home, Agent and Library interacting live with Sharpt PC over the paired PeerJS connection.
+// Buddy Drop Remote (Phone side): Home, Agent and Library interacting live with Buddy PC over the paired PeerJS connection.
 (() => {
   "use strict";
   const client = window.SharptDropClient;
@@ -159,7 +159,7 @@
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden && activeTab === "home") refreshStatus(); });
 
-  // ---------- Home: a chat with Sharpt on the PC ----------
+  // ---------- Home: a chat with Buddy on the PC ----------
   let job = null; // the question being answered; a new object each time, so a stopped or late answer is ignored
   const engineName = () => ({ ondevice: "On-device AI", gemini: "Google Gemini", groq: "Groq", openrouter: "OpenRouter", ollama: "Ollama", lmstudio: "LM Studio", localcustom: "Local server" })[pcStatus && pcStatus.engine] || "";
   const shortTabName = (tab) => {
@@ -181,10 +181,10 @@
   const currentTabObj = () => selectedTab || (pcStatus && pcStatus.activeTab) || null;
 
   // Built once. Redrawing the box while someone types would close the keyboard and lose their place
-  const log = el("div", "h-log"); log.setAttribute("role", "log"); log.setAttribute("aria-label", "Chat with Sharpt on your PC");
+  const log = el("div", "h-log"); log.setAttribute("role", "log"); log.setAttribute("aria-label", "Chat with Buddy on your PC");
   const form = el("form", "h-form");
   const chips = el("div", "h-chips");
-  const box = el("textarea"); box.rows = 1; box.placeholder = "Ask Sharpt…"; box.setAttribute("aria-label", "Message to Sharpt on your PC");
+  const box = el("textarea"); box.rows = 1; box.placeholder = "Ask Buddy…"; box.setAttribute("aria-label", "Message to Buddy on your PC");
   const micBtn = el("button", "v-mini-btn"); micBtn.type = "button"; micBtn.setAttribute("aria-label", "Dictate message"); micBtn.title = "Dictate";
   const waveBtn = el("button", "v-mini-btn"); waveBtn.type = "button"; waveBtn.setAttribute("aria-label", "Voice mode"); waveBtn.title = "Voice mode";
   const go = el("button", "send"); go.type = "submit";
@@ -292,7 +292,7 @@
         out = { role: "assistant", text: res.text, followUps: Array.isArray(res.followUps) ? res.followUps : undefined };
       }
     } catch (err) {
-      out = { role: "error", text: (err && err.message) || "Couldn't reach Sharpt on your PC.", req };
+      out = { role: "error", text: (err && err.message) || "Couldn't reach Buddy on your PC.", req };
     }
     if (job !== mine) return "";
     job = null;
@@ -334,8 +334,8 @@
     const wrap = el("div", "h-start");
     wrap.append(el("h2", null, "What can I help with?"));
     const eng = engineName();
-    if (pcStatus && !pcStatus.engine) wrap.append(el("p", "h-sub", "Set up an AI engine in Sharpt on your PC first."));
-    else wrap.append(el("p", "h-sub", eng ? "Answered by " + eng + " on your PC" : "Answered by Sharpt on your PC"));
+    if (pcStatus && !pcStatus.engine) wrap.append(el("p", "h-sub", "Set up an AI engine in Buddy on your PC first."));
+    else wrap.append(el("p", "h-sub", eng ? "Answered by " + eng + " on your PC" : "Answered by Buddy on your PC"));
     const list = (icon, rows, pick) => {
       const card = el("div", "r-card");
       rows.forEach(([name, text]) => { const b = el("button", "r-row"); b.type = "button"; b.append(svg(icon), el("span", null, name)); b.onclick = () => pick(text); card.append(b); });
@@ -366,13 +366,13 @@
     log.replaceChildren();
     if (!client.isConnected()) {
       const off = el("div", "r-banner is-off"), m = el("div", "r-banner-meta"), b = el("button", "r-btn is-sm is-primary", "Connect"); b.type = "button"; b.onclick = () => setTab("drop");
-      m.append(el("strong", null, "Not connected to your PC"), el("span", null, "On your PC, open Sharpt, then Phone."));
+      m.append(el("strong", null, "Not connected to your PC"), el("span", null, "On your PC, open Buddy, then Phone."));
       off.append(m, b); log.append(off);
     }
     if (!thread.length && !job) { if (client.isConnected()) log.append(starters()); log.scrollTop = was; return; }
     thread.forEach((m, i) => log.append(bubble(m, i)));
     if (job) {
-      const w = el("div", "msg h-wait"); w.setAttribute("aria-label", "Sharpt is working on it"); w.append(el("i"), el("i"), el("i")); log.append(w);
+      const w = el("div", "msg h-wait"); w.setAttribute("aria-label", "Buddy is working on it"); w.append(el("i"), el("i"), el("i")); log.append(w);
     } else if (client.isConnected() && thread[thread.length - 1].role === "assistant") {
       const last = thread[thread.length - 1];
       const prevUser = thread[thread.length - 2]?.role === "user" ? thread[thread.length - 2].text : "";
@@ -392,6 +392,45 @@
       const asked = [...log.querySelectorAll(".msg.out")].pop();
       log.scrollTop = asked ? Math.min(asked.offsetTop - 8, log.scrollHeight) : log.scrollHeight;
     } else log.scrollTop = near ? log.scrollHeight : was;
+  }
+
+  async function pickEngine() {
+    if (!client.isConnected()) { toast("Connect to your PC first"); return; }
+    sheet.replaceChildren();
+    sheetBg.hidden = false;
+    const head = el("div", "r-sheet-head"), x = el("button", "r-btn is-sm", "Close");
+    x.type = "button"; x.onclick = () => { sheetBg.hidden = true; };
+    head.append(el("h3", null, "Switch PC AI engine"), x);
+    sheet.append(head, el("p", "r-empty", "Loading engines from your PC…"));
+    try {
+      const res = await client.call("engines_list", {});
+      const list = (res && Array.isArray(res.engines)) ? res.engines : [];
+      const active = (res && res.active) || "";
+      sheet.replaceChildren(head);
+      if (!list.length) { sheet.append(el("p", "r-empty", "No AI engines found on your PC.")); return; }
+      const card = el("div", "r-card");
+      list.forEach((eng) => {
+        const isAct = eng.id === active;
+        const row = el("button", "r-row"); row.type = "button";
+        const meta = el("div", "r-row-meta");
+        meta.append(el("strong", null, eng.label), el("span", null, eng.local ? "Runs on your PC" : "Cloud API"));
+        row.append(svg("spark"), meta, el("span", "r-badge", isAct ? "Active" : "Use"));
+        row.onclick = async () => {
+          try {
+            const sw = await client.call("engine_set", { engine: eng.id });
+            if (pcStatus) pcStatus.engine = sw.engine || eng.id;
+            sheetBg.hidden = true;
+            paintChips();
+            toast("Switched AI to " + (sw.label || eng.label));
+            refreshStatus();
+          } catch (e) { toast((e && e.message) || "Could not switch engine."); }
+        };
+        card.append(row);
+      });
+      sheet.append(card);
+    } catch (e) {
+      sheet.replaceChildren(head, el("p", "r-empty", (e && e.message) || "Could not load engines."));
+    }
   }
 
   function paintChips() {
@@ -415,6 +454,10 @@
     tabsBtn.append(svg("globe"), el("span", null, "Tabs / Link"));
     tabsBtn.onclick = pickTab;
     chips.append(tabsBtn);
+    const engBtn = el("button", "r-pill"); engBtn.type = "button";
+    engBtn.append(svg("spark"), el("span", null, (pcStatus && pcStatus.engine) ? ("AI: " + pcStatus.engine) : "AI engine"));
+    engBtn.onclick = pickEngine;
+    chips.append(engBtn);
     if (mode) {
       const name = mode.type === "plan" ? "Plan a goal" : mode.title;
       const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("aria-pressed", "true"); b.setAttribute("aria-label", "Remove " + name);
@@ -425,7 +468,7 @@
       chips.append(b);
     }
     chips.hidden = !client.isConnected();
-    box.placeholder = mode ? (mode.type === "plan" ? "What do you want to get done?" : "Details for " + mode.title + "…") : useTab && page ? "Ask about " + (selectedTab ? shortTabName(curTab) : "this " + page.name) + "…" : "Ask Sharpt…";
+    box.placeholder = mode ? (mode.type === "plan" ? "What do you want to get done?" : "Details for " + mode.title + "…") : useTab && page ? "Ask about " + (selectedTab ? shortTabName(curTab) : "this " + page.name) + "…" : "Ask Buddy…";
   }
 
   // Pick any open PC tab or open a link straight on PC to ask tab-related questions
@@ -497,7 +540,7 @@
           listWrap.append(row);
         });
       }
-      const note = res.needsTabsPerm ? el("p", "r-empty", "Tip: In Sharpt on your PC, open Tabs → Show my tabs once to list all open tabs here.") : null;
+      const note = res.needsTabsPerm ? el("p", "r-empty", "Tip: In Buddy on your PC, open Tabs → Show my tabs once to list all open tabs here.") : null;
       sheet.replaceChildren(head, openCard, quickActs, listWrap, ...(note ? [note] : []));
     } catch (e) {
       sheet.replaceChildren(head, openCard, quickActs, el("p", "r-empty", e.message));
@@ -511,7 +554,7 @@
     if (!client.isConnected()) {
       agentLists = null;
       const off = el("div", "r-banner is-off"), m = el("div", "r-banner-meta"), b = el("button", "r-btn is-sm is-primary", "Connect"); b.type = "button"; b.onclick = () => setTab("drop");
-      m.append(el("strong", null, "Not connected to your PC"), el("span", null, "On your PC, open Sharpt, then Phone."));
+      m.append(el("strong", null, "Not connected to your PC"), el("span", null, "On your PC, open Buddy, then Phone."));
       off.append(m, b); agentPane.replaceChildren(off); return;
     }
     if (!agentLists) buildAgentHub();
@@ -634,7 +677,7 @@
       goBtn.style.cssText = "width:100%;margin-top:8px;";
       goBtn.onclick = () => {
         const val = inp.value.trim();
-        if (!val && !(useTab && pageKind())) { toast("Add a topic first so Sharpt doesn't guess."); inp.focus(); return; }
+        if (!val && !(useTab && pageKind())) { toast("Add a topic first so Buddy doesn't guess."); inp.focus(); return; }
         runSwarm(routineId, label, val, true);
       };
       cPad.append(el("p", "r-hint", spec.q), chipRow, inp, goBtn);
@@ -691,7 +734,7 @@
     let body;
     try {
       const items = (await client.call("library_list", { group: "skills" }, 15000)).items || [];
-      body = el("div", items.length ? "r-card" : "r-empty", items.length ? null : "No skills yet. Create one in Sharpt on your PC.");
+      body = el("div", items.length ? "r-card" : "r-empty", items.length ? null : "No skills yet. Create one in Buddy on your PC.");
       items.forEach((it) => {
         const b = el("button", "r-row"), m = el("div", "r-row-meta"); b.type = "button";
         m.append(el("strong", null, it.title), el("span", null, String(it.preview || "").replace(/^When to use:\s*/i, ""))); b.append(svg("spark"), m); b.onclick = () => useSkill(it); body.append(b);
@@ -780,7 +823,7 @@
     if (!online) {
       const b = el("div", "r-banner is-off");
       const m = el("div", "r-banner-meta");
-      m.append(el("strong", null, "Not connected to Sharpt PC"), el("span", null, "Pair in Drop to browse & save to your PC Library."));
+      m.append(el("strong", null, "Not connected to Buddy PC"), el("span", null, "Pair in Drop to browse & save to your PC Library."));
       const go = el("button", "r-btn is-sm is-primary", "Connect"); go.type = "button"; go.onclick = () => setTab("drop");
       b.append(m, go); libPane.append(b); return;
     }

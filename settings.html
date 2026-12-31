@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Settings · Sharpt Buddy</title>
+<title>Settings · Buddy</title>
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
 <meta name="theme-color" content="#1c1c1c">
 <link rel="stylesheet" href="drop.css?v=6">
@@ -17,7 +17,7 @@
   <div class="title"><h1>Settings</h1></div>
 </header>
 <main>
-  <p class="note">These apply to this browser only. Settings inside the Sharpt extension are separate.</p>
+  <p class="note">These apply to this browser only. Settings inside the Buddy extension are separate.</p>
 
   <h2 id="themeLabel">Theme</h2>
   <div class="box" role="radiogroup" aria-labelledby="themeLabel">
@@ -57,7 +57,7 @@
   document.getElementById("all").addEventListener("click", () => {
     if (!confirm("Delete history, chats, profile, theme and the saved computer from this browser? This cannot be undone.")) return;
     Promise.all([DropHistory.clear(), DropShare.clear()]).then(() => {
-      // All of Sharpt's own keys, by name, so a new one is never left behind. Other pages on this address may keep theirs here too
+      // All of Buddy's own keys, by name, so a new one is never left behind. Other pages on this address may keep theirs here too
       const ours = (k) => /^sharpt-/.test(k) || ["drop-host", "drop-id", "drop-paired"].includes(k);
       [localStorage, sessionStorage].forEach((box) => {
         const keys = [];

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Profile · Sharpt Buddy</title>
+<title>Profile · Buddy</title>
 <link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
 <meta name="theme-color" content="#1c1c1c">
 <link rel="stylesheet" href="drop.css?v=6">
@@ -17,9 +17,9 @@
   <div class="title"><h1>Profile</h1></div>
 </header>
 <main>
-  <p class="note">Your name and avatar stay in this browser. Nothing is uploaded, and they are not synced with the Sharpt extension.</p>
+  <p class="note">Your name and avatar stay in this browser. Nothing is uploaded, and they are not synced with the Buddy extension.</p>
 
-  <div class="who"><span class="face" id="face" aria-hidden="true">S</span><b id="shown">Sharpt</b></div>
+  <div class="who"><span class="face" id="face" aria-hidden="true">S</span><b id="shown">Buddy</b></div>
 
   <form id="form">
     <label class="field" for="name">Name</label>
@@ -71,7 +71,7 @@
   // The preview follows what is typed, uploaded and picked, before it is saved
   function preview() {
     const name = $("name").value.trim(), avatar = SharptAvatars.get(chosen());
-    $("shown").textContent = name || "Sharpt Buddy";
+    $("shown").textContent = name || "Buddy";
     $("photoClear").hidden = !photoData;
     if (photoData && SAFE_PHOTO.test(photoData)) {
       const img = document.createElement("img");
