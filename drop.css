@@ -1,5 +1,5 @@
-:root{color-scheme:dark;--bg:#1c1c1c;--fg:#f2f2f2;--muted:#a3a3a3;--card:#2b2b2b;--line:#3a3a3a;--accent:#c4c6f5;--on:#17182b;--mine:#33355a}
-html[data-theme="light"]{color-scheme:light;--bg:#fff;--fg:#17181c;--muted:#5c5f66;--card:#f4f4f5;--line:#e0e0e4;--accent:#4b4fb8;--on:#fff;--mine:#e4e5fb}
+:root{color-scheme:dark;--bg:#1c1c1c;--fg:#f2f2f2;--muted:#a3a3a3;--card:#2b2b2b;--line:#3a3a3a;--accent:#6aa5ff;--fill:#1667e0;--on:#fff;--mine:#17386b}
+html[data-theme="light"]{color-scheme:light;--bg:#fff;--fg:#17181c;--muted:#5c5f66;--card:#f4f4f5;--line:#e0e0e4;--accent:#1667e0;--fill:#1667e0;--on:#fff;--mine:#e3f5ff}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -20,11 +20,11 @@ header.paired{flex-wrap:wrap;row-gap:0}
 #shared{margin:8px 12px 0;padding:12px;border:1px solid var(--accent);border-radius:12px}
 #shared p{margin:0 0 10px;white-space:pre-line;overflow-wrap:anywhere;max-height:120px;overflow:auto}
 #shared button,header #install{min-height:40px;margin-right:6px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
-#shared #sharedSend{border-color:var(--accent);background:var(--accent);color:var(--on)}
+#shared #sharedSend{border-color:var(--fill);background:var(--fill);color:var(--on)}
 #offline{margin:8px 12px 0;padding:12px;border:1px solid var(--line);border-radius:12px}
 #offline p{margin:0 0 10px}
 #offline button,#scanner button{min-height:44px;margin-right:6px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
-#offline #scan{border-color:var(--accent);background:var(--accent);color:var(--on)}
+#offline #scan{border-color:var(--fill);background:var(--fill);color:var(--on)}
 #scanner{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;background:var(--bg)}
 #scanner video{width:100%;max-width:420px;aspect-ratio:1;object-fit:cover;border-radius:16px;background:#000}
 #empty{margin:24px 12px;text-align:center;color:var(--muted)}
@@ -52,7 +52,7 @@ textarea{flex:1;min-width:0;min-height:44px;max-height:120px;resize:none;padding
 button{font:inherit;cursor:pointer}
 #pair button,header button{min-height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font-size:12.5px}
 header .quiet{border-color:transparent;background:none;color:var(--muted)}
-.send{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:var(--accent);color:var(--on)}
+.send{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:var(--fill);color:var(--on)}
 button:disabled{opacity:.4;cursor:default}
 .icon:focus-within,:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 body.over #chat{outline:2px dashed var(--accent);outline-offset:-8px}

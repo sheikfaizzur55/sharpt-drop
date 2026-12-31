@@ -18,7 +18,7 @@ a.row:hover,label.row:hover{background:var(--card)}
 .row small{display:block;color:var(--muted);font-size:12.5px}
 .row input[type=radio]{accent-color:var(--accent);width:18px;height:18px;margin:0}
 .page button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
-.page button.main{border-color:var(--accent);background:var(--accent);color:var(--on)}
+.page button.main{border-color:var(--fill);background:var(--fill);color:var(--on)}
 .page button.danger{color:#d9534f}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .actions+.note{margin-top:10px}
