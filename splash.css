@@ -1,0 +1,28 @@
+/* Opening animation. Same colour and artwork as the app icon, so Android's own splash runs straight into it. */
+#splash{position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#5a5ee6;clip-path:circle(150% at 50% 50%);animation:sp-exit .5s cubic-bezier(.6,0,.3,1) 1.55s both}
+#splash svg{width:min(61vw,300px);height:auto;overflow:visible;stroke:none}
+#splash g{transform-box:fill-box;transform-origin:50% 50%}
+#splash .sp-pc{transform-origin:50% 100%;animation:sp-pc 1.5s both}
+#splash .sp-phone{transform-origin:50% 100%;animation:sp-phone 1.5s both}
+#splash .sp-out{animation:sp-out .5s ease-in-out .95s both}
+#splash .sp-back{animation:sp-back .5s ease-in-out .45s both}
+/* The drop: sideways at a steady pace, up and down like a throw */
+#splash .sp-x{animation:sp-x 1.5s linear both}
+#splash .sp-y{animation:sp-y 1.5s both}
+@keyframes sp-pc{0%{transform:none}14%,38%{transform:translateX(-22px)}45%{transform:translateX(-22px) scale(1.05,.91)}54%{transform:translateX(-22px) scale(.98,1.03)}62%,82%{transform:translateX(-22px)}94%{transform:translateX(3px)}to{transform:none}}
+@keyframes sp-phone{0%{transform:none}14%{transform:translateX(34px) rotate(5deg)}20%{transform:translateX(34px) rotate(5deg) scale(1.06,.93)}28%,71%{transform:translateX(34px) rotate(5deg)}77%{transform:translateX(34px) rotate(5deg) scale(1.08,.9)}86%{transform:translateX(34px) rotate(3deg) scale(.98,1.03)}96%{transform:translateX(-3px)}to{transform:none}}
+@keyframes sp-out{50%{transform:translateX(14px)}}
+@keyframes sp-back{50%{transform:translateX(-14px)}}
+@keyframes sp-x{0%,20%{transform:translateX(392px)}44%,52%{transform:translateX(218px)}76%,to{transform:translateX(392px)}}
+@keyframes sp-y{
+  0%,20%{transform:translateY(226px) scale(0);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+  32%{transform:translateY(44px) scale(1);animation-timing-function:cubic-bezier(.6,0,.8,.4)}
+  44%{transform:translateY(142px) scale(1)}
+  46%,50%{transform:translateY(160px) scale(0)}
+  52%{transform:translateY(142px) scale(.6);animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+  64%{transform:translateY(44px) scale(1);animation-timing-function:cubic-bezier(.6,0,.8,.4)}
+  76%{transform:translateY(214px) scale(1)}
+  78%,to{transform:translateY(230px) scale(0)}
+}
+/* Then the colour gathers up and lands on the Drop tab */
+@keyframes sp-exit{to{clip-path:circle(0 at 83% calc(100% - 32px))}}

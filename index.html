@@ -5,14 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Phone to PC Drop</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-maskable-192.png">
 <meta name="theme-color" content="#1c1c1c">
 <link rel="stylesheet" href="drop.css?v=5">
 <link rel="stylesheet" href="app.css?v=2">
 <link rel="stylesheet" href="remote.css?v=3">
+<link rel="stylesheet" href="splash.css?v=1">
 <script src="prefs.js?v=1"></script>
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+  <svg viewBox="0 0 512 512">
+    <g class="sp-pc"><path d="M222 316h36v48h-36z" fill="#dfe0fb"/><rect x="196" y="350" width="88" height="26" rx="13" fill="#fff"/><rect x="104" y="138" width="272" height="190" rx="42" fill="#fff"/><g fill="none" stroke="#5a5ee6" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><g class="sp-out"><path d="M150 208h92M220 184l24 24-24 24"/></g><g class="sp-back"><path d="M246 262h-92M176 238l-24 24 24 24"/></g></g></g>
+    <g class="sp-x"><g class="sp-y"><circle r="24" fill="#fff"/></g></g>
+    <g class="sp-phone"><rect x="306" y="214" width="104" height="178" rx="32" fill="#c4c6f5" stroke="#5a5ee6" stroke-width="32" paint-order="stroke"/><rect x="340" y="362" width="36" height="9" rx="4.5" fill="#5a5ee6"/></g>
+  </svg>
+</div>
+<script src="splash.js?v=1"></script>
 <header class="appbar">
   <a class="avatar" href="profile.html" id="me" aria-label="Profile">S</a>
   <div class="title">
