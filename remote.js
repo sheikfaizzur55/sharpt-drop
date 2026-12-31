@@ -221,13 +221,17 @@
     paintChips();
   });
 
+  // One id per request, kept when it is sent again: the PC then runs it once and gives the same answer
+  const newId = (kind) => kind + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+  let adding = { what: "", id: "" }; // the task being added in Agent & Tasks
+
   function newChat() {
     if (job) stop();
     thread = []; mode = null; useTab = false; selectedTab = null; keepThread(); paintHome();
   }
   function stop() { if (!job) return; job = null; client.call("ask_stop", {}, 5000).catch(() => {}); paintHome(); }
 
-  // req: { text, useTab, mode }. again: the question is already in the chat
+  // req: { text, useTab, mode, taskId }. again: the question is already in the chat
   async function send(req, again) {
     if (job) return;
     if (!client.isConnected()) { toast("Not connected to your PC."); return; }
@@ -244,7 +248,7 @@
     paintHome(true);
     let out;
     try {
-      const taskId = "t_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+      const taskId = req.taskId = req.taskId || newId("t");
       if (req.mode && req.mode.type === "plan") {
         const plan = await client.call("agent_plan", { goal: req.text, taskId }, 180000);
         const steps = (plan.steps || []).map((s, i) => (i + 1) + ". " + s.label + (s.instruction ? ": " + s.instruction : "") + (s.risk === "approve" ? " (asks you on the PC first)" : ""));
@@ -486,7 +490,7 @@
       keepThread(); paintHome(true);
       const mine = job = {};
       paintHome(true);
-      const taskId = "sw_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+      const taskId = newId("sw");
       try {
         const res = await client.call("swarm_run", {
           taskId,
@@ -501,7 +505,7 @@
         if (res && res.needsClarification) {
           thread.push({ role: "assistant", text: res.reason || "Tell me a bit more about what you need first so I don’t guess or waste tokens." });
         } else {
-          thread.push({ role: "assistant", text: res.text || "Done.", note: res.followUpAction ? "Ready to save or review below" : "" });
+          thread.push({ role: "assistant", text: res.text || "Done.", note: res.followUpAction ? "To approve on your PC: " + res.followUpAction : "" });
         }
       } catch (e) {
         if (job !== mine) return;
@@ -545,15 +549,18 @@
     });
 
     const addBox = el("div", "r-card"), addPad = el("div", "r-pad"), addRow = el("div", "r-search-row");
-    const tInp = el("input", "r-input"); tInp.placeholder = "New PC task or reminder (e.g. Track AI news)";
+    const tInp = el("input", "r-input"); tInp.placeholder = "Remind me to call mum at 5 pm";
     const tBtn = el("button", "r-btn is-primary is-sm", "Add"); tBtn.type = "button";
     tBtn.onclick = async () => {
       const val = tInp.value.trim();
       if (!val) return;
       tBtn.disabled = true; tBtn.textContent = "Adding…";
+      if (adding.what !== val) adding = { what: val, id: newId("add") };
       try {
-        await client.call("task_create", { what: val, kind: "custom", repeat: "daily", time: "09:00", web: /\b(news|price|weather|latest|flight|ticket|train)\b/i.test(val) }, 15000);
-        toast("Scheduled on your PC"); tInp.value = "";
+        // parse: the PC reads the day and time from the words
+        const made = await client.call("task_create", { what: val, taskId: adding.id, parse: true, kind: "custom", repeat: "daily", time: "09:00", web: /\b(news|price|weather|latest|flight|ticket|train)\b/i.test(val) }, 15000);
+        adding = { what: "", id: "" };
+        toast((made && made.when ? "Set: " + made.when : "Scheduled on your PC") + (made && made.note ? ". " + made.note : "")); tInp.value = "";
         if (alive && !sheetBg.hidden) openAgentHub();
       } catch (e) { toast(e.message || "Could not create task."); }
       finally { tBtn.disabled = false; tBtn.textContent = "Add"; }
