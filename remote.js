@@ -244,12 +244,13 @@
     paintHome(true);
     let out;
     try {
+      const taskId = "t_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
       if (req.mode && req.mode.type === "plan") {
-        const plan = await client.call("agent_plan", { goal: req.text }, 180000);
+        const plan = await client.call("agent_plan", { goal: req.text, taskId }, 180000);
         const steps = (plan.steps || []).map((s, i) => (i + 1) + ". " + s.label + (s.instruction ? ": " + s.instruction : "") + (s.risk === "approve" ? " (asks you on the PC first)" : ""));
         out = { role: "assistant", text: steps.join("\n") + (plan.leftOut && plan.leftOut.length ? "\n\nLeft out: " + plan.leftOut.join("; ") : "") };
       } else {
-        const res = await client.call("ask", { prompt: req.text, useTab: !!req.useTab, tabId: req.useTab ? (req.tabId || (selectedTab ? selectedTab.id : undefined)) : undefined, history: history.slice(-12), skillId: req.mode ? req.mode.id : undefined }, 180000);
+        const res = await client.call("ask", { prompt: req.text, taskId, useTab: !!req.useTab, tabId: req.useTab ? (req.tabId || (selectedTab ? selectedTab.id : undefined)) : undefined, history: history.slice(-12), skillId: req.mode ? req.mode.id : undefined }, 180000);
         out = { role: "assistant", text: res.text, followUps: Array.isArray(res.followUps) ? res.followUps : undefined };
       }
     } catch (err) {
@@ -485,8 +486,10 @@
       keepThread(); paintHome(true);
       const mine = job = {};
       paintHome(true);
+      const taskId = "sw_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
       try {
         const res = await client.call("swarm_run", {
+          taskId,
           routineId,
           note: note || "",
           clarified: !!clarified,
@@ -498,8 +501,7 @@
         if (res && res.needsClarification) {
           thread.push({ role: "assistant", text: res.reason || "Tell me a bit more about what you need first so I don’t guess or waste tokens." });
         } else {
-          const extra = res.followUpAction ? "\n\nNext step on PC (needs your OK): " + res.followUpAction : "";
-          thread.push({ role: "assistant", text: (res.text || "Done.") + extra });
+          thread.push({ role: "assistant", text: res.text || "Done.", note: res.followUpAction ? "Ready to save or review below" : "" });
         }
       } catch (e) {
         if (job !== mine) return;
