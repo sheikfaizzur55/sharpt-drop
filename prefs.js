@@ -5,14 +5,14 @@
   const light = matchMedia("(prefers-color-scheme: light)");
   const get = () => {
     try { const t = JSON.parse(localStorage.getItem(KEY)).theme; if (["dark", "light", "system"].includes(t)) return t; } catch { /* nothing saved, or storage refused */ }
-    return "dark";
+    return "system";
   };
   let chosen = get();
   const apply = () => {
     const theme = chosen === "system" ? (light.matches ? "light" : "dark") : chosen;
     document.documentElement.dataset.theme = theme;
     const bar = document.querySelector('meta[name="theme-color"]');
-    if (bar) bar.content = theme === "light" ? "#ffffff" : "#1c1c1c";
+    if (bar) bar.content = theme === "light" ? "#dceafb" : "#1b2636";
   };
   light.addEventListener("change", apply);
   addEventListener("storage", (e) => { if (e.key === KEY || e.key === null) { chosen = get(); apply(); } });

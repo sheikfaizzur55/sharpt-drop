@@ -1,26 +1,4 @@
 /* Sharpt Drop Remote UI (Home & Library synced live with Sharpt PC over PeerJS) */
-body[data-rtab="home"] #chat,
-body[data-rtab="home"] #composer,
-body[data-rtab="home"] #latest,
-body[data-rtab="home"] #offline,
-body[data-rtab="agent"] :is(#chat, #composer, #latest, #offline),
-body[data-rtab="library"] #chat,
-body[data-rtab="library"] #composer,
-body[data-rtab="library"] #latest,
-body[data-rtab="library"] #offline { display: none !important; }
-
-body:not([data-rtab="agent"]) #remoteAgent,
-body[data-rtab="agent"] :is(#remoteHome, #remoteLibrary),
-body[data-rtab="drop"] #remoteHome,
-body[data-rtab="drop"] #remoteLibrary,
-body[data-rtab="home"] #remoteLibrary,
-body[data-rtab="library"] #remoteHome { display: none !important; }
-
-/* Leave clean room for the fixed bottom tab bar */
-body:not(.page) { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
-#latest { bottom: calc(134px + env(safe-area-inset-bottom, 0px)) !important; }
-.sheet { bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important; }
-
 .remote-pane {
   flex: 1;
   min-height: 0;
@@ -36,35 +14,6 @@ body:not(.page) { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
 /* The pane scrolls; its rows never shrink (a long list used to squash the chip row to nothing) */
 .remote-pane > * { flex: none; }
 .r-title { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
-
-/* Bottom 3-tab mobile navigation */
-.r-nav {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 30;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  height: calc(58px + env(safe-area-inset-bottom, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: var(--bg);
-  border-top: 1px solid var(--line);
-}
-.r-nav-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  border: 0;
-  background: transparent;
-  color: var(--muted, #667085);
-  font: 500 11.5px/14px system-ui, -apple-system, sans-serif;
-  cursor: pointer;
-}
-.r-nav-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.r-nav-btn[aria-selected="true"] { color: var(--accent, #1667e0); font-weight: 600; }
 
 /* Cards & pills matching Sharpt PC Home & Library */
 .r-card {
@@ -235,7 +184,7 @@ body:not(.page) { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
 .v-toggle { display: flex; align-items: center; justify-content: center; gap: 8px; font: 500 13.5px system-ui, sans-serif; color: var(--muted, #667085); }
 
 /* Home: a chat with Sharpt on the PC. Only the messages scroll; the box stays above the tabs */
-#remoteHome { padding: 0; gap: 0; overflow: hidden; }
+
 .h-log { position: relative; flex: 1 1 0 !important; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 12px; }
 .h-log > * { flex: none; }
 .h-log .msg { max-width: min(92%, 560px); padding: 9px 12px; }

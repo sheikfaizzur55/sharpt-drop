@@ -20,8 +20,7 @@
     let p = {};
     try { p = JSON.parse(localStorage.getItem("sharpt-profile")) || {}; } catch { /* no profile */ }
     const name = String(p.name || "").trim();
-    const h1 = document.querySelector(".appbar .title h1");
-    if (h1) h1.textContent = name || "Buddy";
+    if ($("meName")) $("meName").textContent = name || "Profile";
     const photo = typeof p.photo === "string" && SAFE_PHOTO.test(p.photo) ? p.photo : "";
     const avatar = window.SharptAvatars?.get(p.avatar);
     if (photo) {
@@ -115,7 +114,6 @@
     if (cleared) { location.reload(); return; }
     setTimeout(() => { if (layer !== "page") $("page").replaceChildren(); }, 300);
   }
-  $("me").addEventListener("click", (e) => { e.preventDefault(); openPage("profile.html"); });
   addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.sharptCleared) cleared = true; });
 
   // Something arrived, or reached the computer: shown over whatever is open
