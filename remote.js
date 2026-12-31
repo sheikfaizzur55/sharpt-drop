@@ -7,6 +7,7 @@
   if (!client || !homePane || !libPane) return;
 
   const ICONS = {
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
     home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
     lib: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
     drop: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
@@ -128,6 +129,15 @@
     }
   });
 
+  // The string, Due today and Read later, as on Home in the side panel (string.js). The PC keeps them
+  const str = window.SharptPhoneString ? window.SharptPhoneString({
+    client, toast,
+    pcTab: () => pcStatus && pcStatus.activeTab,
+    openSheet: (...nodes) => { sheet.replaceChildren(...nodes); sheet.scrollTop = 0; sheetBg.hidden = false; },
+    closeSheet: () => { sheetBg.hidden = true; },
+    onChange: () => { if (activeTab === "home") paintChips(); }
+  }) : null;
+
   function setTab(name) {
     activeTab = name;
     document.body.dataset.rtab = name;
@@ -140,6 +150,7 @@
 
   async function refreshStatus() {
     if (!client.isConnected()) return;
+    if (str) str.refresh();
     try { pcStatus = await client.call("status", {}, 12000); if (activeTab === "home") paintHome(); }
     catch (e) { /* keep old status */ }
   }
@@ -332,6 +343,7 @@
       wrap.append(el("div", "r-head-lbl h-lbl", selectedTab ? "Selected PC tab" : "Open on your PC"), el("p", "h-page", curTab.title));
       wrap.append(list(page.icon, page.rows, (text) => { useTab = true; paintChips(); send({ text, useTab: true, tabId: selectedTab ? selectedTab.id : undefined }); }));
     }
+    if (str) wrap.append(str.view());
     const tabs = el("div", "r-tabs");
     CATS.forEach((c) => {
       const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("aria-pressed", String(allCat === c.id));
@@ -382,6 +394,12 @@
   function paintChips() {
     chips.replaceChildren();
     if (thread.length || job) { const b = el("button", "r-pill"); b.type = "button"; b.append(svg("fresh"), el("span", null, "New chat")); b.onclick = newChat; chips.append(b); }
+    // While a chat is open it covers Home, so the string is one tap away
+    if ((thread.length || job) && str && str.ready()) {
+      const n = str.count(), b = el("button", "r-pill"); b.type = "button";
+      b.append(svg("bell"), el("span", null, n ? "Today " + n : "Today")); b.setAttribute("aria-label", n ? "Today, " + n + " to do" : "Today");
+      b.onclick = str.openToday; chips.append(b);
+    }
     const page = pageKind(), curTab = currentTabObj();
     if (page && curTab) {
       const lbl = selectedTab ? shortTabName(curTab) : "This " + page.name;
@@ -815,6 +833,14 @@
   client.onConn((ready) => {
     if (activeTab === "home") { paintHome(); if (ready) refreshStatus(); }
     if (activeTab === "library") { renderLibrary(); if (ready) refreshLibrary(); }
+  });
+  addEventListener("sharpt-manual-refresh", () => {
+    if (client.isConnected()) {
+      refreshStatus();
+      if (activeTab === "library") refreshLibrary();
+    } else if (activeTab === "home") {
+      paintHome();
+    }
   });
 
   // A paired phone opens where it was left, and a new one on Drop, where pairing starts

@@ -1,0 +1,91 @@
+/* Home on the phone: the string, Due today and Read later. The look of extension/home-string.css with the phone's colours and finger-sized buttons */
+.hstr { --cord: #8a9099; display: flex; flex-direction: column; gap: 10px; }
+.hstr:empty { display: none; }
+.hstr :is(h2, h3, p) { margin: 0; text-align: left; }
+.hstr :is(button, a, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hstr-card { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--fg); }
+.hstr .hstr-card h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 20px; }
+.hstr-quiet { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--accent); font: 600 14px/18px system-ui, -apple-system, sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.hstr-quiet:active { background: var(--bg); }
+
+/* The string */
+.hstr-head { display: flex; align-items: center; gap: 8px; padding: 6px 4px 0 14px; }
+.hstr-head > div { flex: 1; min-width: 0; }
+.hstr-head p { color: var(--muted); font-size: 12.5px; line-height: 16px; }
+.hstr-line { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.hstr-line::-webkit-scrollbar { display: none; }
+.hstr-span { position: relative; min-width: 100%; padding: 8px 8px 10px; }
+.hstr-cord { position: absolute; left: 0; top: 8px; width: 100%; height: 18px; }
+.hstr-cord path { fill: none; stroke: var(--cord); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.hstr-things { position: relative; display: flex; }
+.hstr-thing { flex: 1 1 0; min-width: 0; max-width: 100px; margin-inline: auto; padding: 0 0 6px; border: 0; border-radius: 12px; background: none; color: var(--fg); text-align: center; cursor: pointer; }
+.hstr-thing[aria-pressed="true"] { background: var(--bg); }
+.hstr-thing .hstr-pic { position: relative; display: block; height: 66px; transform-origin: 50% 0; }
+.hstr-thing .hstr-pic::before { content: ''; position: absolute; left: 50%; top: 0; width: 6px; height: 14px; margin-left: -3px; border-radius: 2px; background: var(--muted); }
+.hstr-thing .hstr-pic > * { position: absolute; left: 50%; top: 13px; transform: translateX(-50%); }
+.hstr .tile { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid rgb(28 28 28/.12); border-radius: 12px; background: #fff; }
+.hstr .hstr-letter { color: #1c1c1c; font: 600 18px/1 system-ui, sans-serif; }
+.hstr-thing b { display: block; overflow: hidden; padding: 0 3px; text-overflow: ellipsis; white-space: nowrap; font: 500 12.5px/16px system-ui, sans-serif; }
+.hstr-thing[aria-pressed="true"] b { font-weight: 700; }
+.hstr-thing small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; white-space: nowrap; }
+.hstr-thing small.is-due { color: var(--accent); font-weight: 600; }
+.hstr-thing:active .hstr-pic, .hstr-thing.is-new .hstr-pic { animation: hstr-sway .8s ease-in-out; }
+@keyframes hstr-sway { 25% { transform: rotate(5deg); } 60% { transform: rotate(-3deg); } }
+.hstr-about { display: flex; align-items: center; min-height: 52px; padding: 4px 4px 4px 14px; border-top: 1px solid var(--line); }
+.hstr-about p { flex: 1; min-width: 0; font-size: 13.5px; line-height: 18px; overflow-wrap: anywhere; }
+.hstr .hstr-empty { padding: 28px 22px 10px; color: var(--muted); font-size: 14px; line-height: 20px; text-align: center; }
+/* The drawings keep their own size and colours: this page restyles every icon inside a button */
+.hstr .hstr-pic svg { width: 48px; height: 52px; padding: 0; fill: #000; stroke: none; stroke-width: 1; }
+.hstr .tile svg { width: 26px; height: 26px; }
+
+/* Due today, Read later */
+.hstr-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hstr-pair > :only-child { grid-column: 1 / -1; }
+.hstr-small { display: flex; flex-direction: column; min-height: 150px; padding: 10px 12px 4px; }
+.hstr-pair > .hstr-small:only-child { min-height: 0; }
+.hstr-small header { display: flex; align-items: center; gap: 6px; min-height: 24px; padding: 0; border: 0; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.hstr .hstr-small h2 { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; line-height: 18px; }
+.hstr-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; font-size: 15px; font-weight: 600; line-height: 20px; }
+.hstr-none { padding: 2px 0 10px; color: var(--muted); font-size: 14px; line-height: 19px; }
+.hstr-small footer { display: flex; align-items: center; justify-content: space-between; margin: auto -8px 0; }
+.hstr-steps { display: flex; }
+.hstr-step { width: 40px; height: 44px; padding: 0 0 3px; border: 0; border-radius: 10px; background: none; color: var(--fg); font: 400 22px/1 system-ui, sans-serif; cursor: pointer; }
+.hstr-step:active { background: var(--bg); }
+.hstr-todo { display: flex; gap: 9px; min-height: 44px; padding: 6px 0; font-size: 14px; font-weight: 500; line-height: 18px; cursor: pointer; }
+.hstr-todo > span { min-width: 0; }
+.hstr-todo-t { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.hstr-todo small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 16px; }
+.hstr-todo:has(:checked) { color: var(--muted); text-decoration: line-through; }
+.hstr input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--fill); }
+
+/* Add and edit, in the sheet. Fields use 16px text, or an iPhone zooms in on them */
+.hstr-form { gap: 0; }
+.hstr-form > h3, .hstr-show > h3 { margin: 14px 0 6px; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 18px; }
+.hstr-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 4px; }
+.hstr-opt { min-width: 0; padding: 8px 0; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--fg); cursor: pointer; }
+.hstr-opt[aria-pressed="true"] { border-color: var(--accent); background: rgb(22 103 224/.12); }
+.hstr-opt .hstr-pic { display: grid; place-items: center; height: 54px; margin-bottom: 4px; }
+.hstr-opt-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; font: 500 12px/15px system-ui, sans-serif; }
+.hstr-field { display: block; flex: 1; min-width: 0; margin-top: 12px; color: var(--muted); font-size: 13px; }
+.hstr-field > span { display: block; margin-bottom: 4px; }
+.hstr-field :is(input, select) { display: block; width: 100%; min-width: 0; height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); font: 500 16px/20px system-ui, sans-serif; }
+.hstr-when { display: flex; gap: 10px; scroll-margin-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+.hstr-error { padding-top: 10px; color: #c2362b; font-size: 14px; }
+html:not([data-theme="light"]) .hstr-error { color: #ff9d94; }
+.hstr-tick { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; cursor: pointer; }
+.r-sheet:has(> .hstr-form) { padding-bottom: 0; }
+.hstr-end { position: sticky; bottom: 0; display: flex; gap: 8px; margin: 10px -14px 0;padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: #1d2026; }
+html[data-theme="light"] .hstr-end { background: #fff; }
+.hstr-btn { flex: 1; min-height: 46px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--fg); font: 600 15px/18px system-ui, sans-serif; cursor: pointer; }
+.hstr-btn.is-main { flex: 2; border-color: var(--fill); background: var(--fill); color: var(--on); }
+.hstr-btn:disabled { opacity: .5; cursor: default; }
+/* First-time examples: clearly marked, and quieter than real things */
+.hstr-tag { flex: none; padding: 1px 7px; border: 1px dashed var(--muted); border-radius: 999px; color: var(--muted); font-weight: 500; font-size: 11px; line-height: 16px; }
+.is-example .hstr-pic { opacity: .6; }
+.is-example :is(b, .hstr-title, .hstr-todo-t) { color: var(--muted); }
+.hstr-box { flex: none; box-sizing: border-box; width: 20px; height: 20px; border: 1px dashed var(--muted); border-radius: 4px; }
+.is-example.hstr-small header span { flex: none; padding: 1px 7px; border: 1px dashed var(--muted); border-radius: 999px; font-size: 11px; }
+.hstr-hint { margin-top: auto !important; padding: 8px 0; font-size: 13px; line-height: 17px; }
+.is-example .hstr-todo { cursor: default; }
+.hstr-small footer.is-after { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .hstr-thing .hstr-pic { animation: none !important; } }
