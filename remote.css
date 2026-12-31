@@ -3,11 +3,14 @@ body[data-rtab="home"] #chat,
 body[data-rtab="home"] #composer,
 body[data-rtab="home"] #latest,
 body[data-rtab="home"] #offline,
+body[data-rtab="agent"] :is(#chat, #composer, #latest, #offline),
 body[data-rtab="library"] #chat,
 body[data-rtab="library"] #composer,
 body[data-rtab="library"] #latest,
 body[data-rtab="library"] #offline { display: none !important; }
 
+body:not([data-rtab="agent"]) #remoteAgent,
+body[data-rtab="agent"] :is(#remoteHome, #remoteLibrary),
 body[data-rtab="drop"] #remoteHome,
 body[data-rtab="drop"] #remoteLibrary,
 body[data-rtab="home"] #remoteLibrary,
@@ -32,6 +35,7 @@ body:not(.page) { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px));
 
 /* The pane scrolls; its rows never shrink (a long list used to squash the chip row to nothing) */
 .remote-pane > * { flex: none; }
+.r-title { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
 
 /* Bottom 3-tab mobile navigation */
 .r-nav {

@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#1c1c1c">
 <link rel="stylesheet" href="drop.css?v=6">
 <link rel="stylesheet" href="app.css?v=4">
-<link rel="stylesheet" href="remote.css?v=4">
+<link rel="stylesheet" href="remote.css?v=5">
 <link rel="stylesheet" href="string.css?v=1">
 <link rel="stylesheet" href="splash.css?v=2">
 <script src="prefs.js?v=1"></script>
@@ -35,6 +35,7 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg>
   </button>
   <nav class="menu" id="menu" aria-label="More options">
+    <button type="button" id="openLibrary">Library</button>
     <a href="profile.html">Profile</a>
     <a href="settings.html">Settings</a>
     <a href="about.html">Help &amp; About</a>
@@ -88,6 +89,7 @@
 </form>
 
 <section id="remoteHome" class="remote-pane" aria-label="Sharpt PC Home"></section>
+<section id="remoteAgent" class="remote-pane" aria-label="Agent and tasks on your PC"></section>
 <section id="remoteLibrary" class="remote-pane" aria-label="Sharpt PC Library"></section>
 
 <nav class="r-nav" role="tablist" aria-label="Sharpt Buddy sections">
@@ -95,9 +97,9 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
     <span>Home</span>
   </button>
-  <button type="button" class="r-nav-btn" data-rtab="library" role="tab" aria-selected="false">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
-    <span>Library</span>
+  <button type="button" class="r-nav-btn" data-rtab="agent" role="tab" aria-selected="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+    <span>Agent</span>
   </button>
   <button type="button" class="r-nav-btn" data-rtab="drop" role="tab" aria-selected="true">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
@@ -150,6 +152,6 @@
 <script src="home-string-logic.js?v=1"></script>
 <script src="home-string-art.js?v=1"></script>
 <script src="string.js?v=1"></script>
-<script src="remote.js?v=13"></script>
+<script src="remote.js?v=14"></script>
 </body>
 </html>

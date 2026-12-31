@@ -1,10 +1,11 @@
-// Sharpt Drop Remote (Phone side): Home + Library interacting live with Sharpt PC over the paired PeerJS connection.
+// Sharpt Drop Remote (Phone side): Home, Agent and Library interacting live with Sharpt PC over the paired PeerJS connection.
 (() => {
   "use strict";
   const client = window.SharptDropClient;
   const homePane = document.getElementById("remoteHome");
   const libPane = document.getElementById("remoteLibrary");
-  if (!client || !homePane || !libPane) return;
+  const agentPane = document.getElementById("remoteAgent");
+  if (!client || !homePane || !libPane || !agentPane) return;
 
   const ICONS = {
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -144,9 +145,11 @@
     try { localStorage.setItem("sharpt-tab", name); } catch { /* not kept */ }
     navBtns.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.rtab === name)));
     if (name === "home") { paintHome(); refreshStatus(); }
+    if (name === "agent") openAgentHub();
     if (name === "library") { renderLibrary(); refreshLibrary(); }
   }
   navBtns.forEach((b) => b.addEventListener("click", () => setTab(b.dataset.rtab)));
+  document.getElementById("openLibrary")?.addEventListener("click", () => setTab("library")); // in the More options menu
 
   async function refreshStatus() {
     if (!client.isConnected()) return;
@@ -254,7 +257,7 @@
 
   // One id per request, kept when it is sent again: the PC then runs it once and gives the same answer
   const newId = (kind) => kind + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
-  let adding = { what: "", id: "" }; // the task being added in Agent & Tasks
+  let adding = { what: "", id: "" }; // the task being added on the Agent tab
 
   function newChat() {
     if (job) stop();
@@ -412,10 +415,6 @@
     tabsBtn.append(svg("globe"), el("span", null, "Tabs / Link"));
     tabsBtn.onclick = pickTab;
     chips.append(tabsBtn);
-    const agentBtn = el("button", "r-pill"); agentBtn.type = "button";
-    agentBtn.append(svg("compass"), el("span", null, "Agent & Tasks"));
-    agentBtn.onclick = openAgentHub;
-    chips.append(agentBtn);
     if (mode) {
       const name = mode.type === "plan" ? "Plan a goal" : mode.title;
       const b = el("button", "r-pill"); b.type = "button"; b.setAttribute("aria-pressed", "true"); b.setAttribute("aria-label", "Remove " + name);
@@ -505,12 +504,78 @@
     }
   }
   // Mobile -> PC hub for Goal Agent routines, Scheduled Tasks & Third-party Apps availability checks
+  // The page is built once, so a refresh never clears what is being typed; only the two lists load again
+  let agentLists = null, agentRun = 0;
   async function openAgentHub() {
-    let alive = true;
-    const head = el("div", "r-sheet-head"), x = el("button", "r-btn is-sm", "Close"); x.type = "button";
-    x.onclick = () => { alive = false; sheetBg.hidden = true; };
-    head.append(el("h3", null, "Agent, Tasks & Apps"), x);
+    const mineRun = ++agentRun;
+    if (!client.isConnected()) {
+      agentLists = null;
+      const off = el("div", "r-banner is-off"), m = el("div", "r-banner-meta"), b = el("button", "r-btn is-sm is-primary", "Connect"); b.type = "button"; b.onclick = () => setTab("drop");
+      m.append(el("strong", null, "Not connected to your PC"), el("span", null, "On your PC, open Sharpt, then Phone."));
+      off.append(m, b); agentPane.replaceChildren(off); return;
+    }
+    if (!agentLists) buildAgentHub();
+    const { tWrap, aWrap } = agentLists;
 
+    const [tRes, aRes] = await Promise.all([
+      client.call("tasks_list", {}, 15000).then((d) => ({ data: d })).catch((e) => ({ error: e.message || "Could not load PC tasks." })),
+      client.call("apps_list", {}, 15000).then((d) => ({ data: d })).catch((e) => ({ error: e.message || "Could not load apps." }))
+    ]);
+    if (mineRun !== agentRun || !agentLists) return; // a newer load, or the phone disconnected
+
+    tWrap.replaceChildren();
+    if (tRes.error) {
+      tWrap.append(el("p", "r-empty", tRes.error));
+    } else {
+      const tList = (tRes.data && tRes.data.tasks) || [];
+      if (!tList.length) tWrap.append(el("p", "r-empty", "No scheduled tasks on your PC yet."));
+      tList.forEach((t) => {
+        const row = el("div", "r-row"), m = el("div", "r-row-meta");
+        m.append(el("strong", null, t.title), el("span", null, (t.when || "Scheduled") + (t.lastOk === false ? " · Last run failed" : t.lastOk === true ? " · Last run OK" : "")));
+        const rb = el("button", "r-btn is-sm is-primary", t.running ? "Running" : "Run"); rb.type = "button"; rb.disabled = !!t.running;
+        rb.onclick = async (e) => {
+          e.stopPropagation(); rb.disabled = true; rb.textContent = "Running…";
+          try {
+            const out = await client.call("task_run", { id: t.id }, 180000);
+            if (out?.awaitingApproval) toast(out.text || "Needs your OK on PC.");
+            else if (out?.queued) toast("Queued for your PC.");
+            else toast("Task finished on PC");
+            if (activeTab === "agent") openAgentHub();
+          } catch (err) { toast(err.message || "Task failed on PC."); rb.disabled = false; rb.textContent = "Run"; }
+        };
+        row.append(svg("spark"), m, rb); tWrap.append(row);
+      });
+    }
+
+    aWrap.replaceChildren();
+    if (aRes.error) {
+      aWrap.append(el("p", "r-empty", aRes.error));
+    } else {
+      const aList = (aRes.data && aRes.data.apps) || [];
+      if (!aList.length) aWrap.append(el("p", "r-empty", "No apps available from PC."));
+      aList.forEach((app) => {
+        const row = el("div", "r-row"), m = el("div", "r-row-meta");
+        m.append(el("strong", null, app.name), el("span", null, app.does));
+        const ob = el("button", "r-btn is-sm", "Open"); ob.type = "button";
+        ob.onclick = async () => {
+          if (ob.disabled) return;
+          ob.disabled = true; ob.textContent = "Opening…";
+          try {
+            const opened = await client.call("open_tab", { url: app.url, activate: true }, 15000);
+            selectedTab = { id: opened.id, title: app.name, url: opened.url, kind: "page" };
+            useTab = true;
+            toast("Opened " + app.name + " on PC — tap Send to check");
+            if (activeTab !== "home") setTab("home"); else paintHome();
+            fill("Check availability, prices, timings, and sold-out status on this " + app.name + " page. Do not guess missing details.");
+          } catch (err) { toast(err.message || "Could not open app on PC."); }
+          finally { ob.disabled = false; ob.textContent = "Open"; }
+        };
+        row.append(svg("globe"), m, ob); aWrap.append(row);
+      });
+    }
+  }
+
+  function buildAgentHub() {
     const ROUTINE_PROMPTS = {
       morning: { q: "What are your top 1–2 priorities today?", chips: ["Finish active work", "Clear inbox & replies", "Plan the week"] },
       triage: { q: "What do you want to decide or reply?", chips: ["Confirm / Agree", "Ask for details", "Reschedule", "Polite decline"] },
@@ -520,7 +585,6 @@
 
     const runSwarm = async (routineId, label, note, clarified) => {
       if (job) { toast("Wait for the current reply or tap Stop first."); return; }
-      alive = false;
       sheetBg.hidden = true;
       if (activeTab !== "home") setTab("home");
       const userText = note ? label + ": " + note : "Run team routine: " + label;
@@ -557,7 +621,7 @@
     const askRoutineContext = (routineId, label) => {
       const spec = ROUTINE_PROMPTS[routineId] || ROUTINE_PROMPTS.research;
       const cWrap = el("div", "r-card"), cPad = el("div", "r-pad");
-      const cHead = el("div", "r-sheet-head"), back = el("button", "r-btn is-sm", "Back"); back.type = "button"; back.onclick = openAgentHub;
+      const cHead = el("div", "r-sheet-head"), back = el("button", "r-btn is-sm", "Close"); back.type = "button"; back.onclick = () => { sheetBg.hidden = true; };
       cHead.append(el("h3", null, label), back);
       const inp = el("input", "r-input"); inp.placeholder = "Type topic, goal, or details…";
       const chipRow = el("div", "r-tabs");
@@ -576,6 +640,7 @@
       cPad.append(el("p", "r-hint", spec.q), chipRow, inp, goBtn);
       cWrap.append(cPad);
       sheet.replaceChildren(cHead, cWrap);
+      sheetBg.hidden = false;
       inp.focus();
     };
 
@@ -599,7 +664,7 @@
         const made = await client.call("task_create", { what: val, taskId: adding.id, parse: true, kind: "custom", repeat: "daily", time: "09:00", web: /\b(news|price|weather|latest|flight|ticket|train)\b/i.test(val) }, 15000);
         adding = { what: "", id: "" };
         toast((made && made.when ? "Set: " + made.when : "Scheduled on your PC") + (made && made.note ? ". " + made.note : "")); tInp.value = "";
-        if (alive && !sheetBg.hidden) openAgentHub();
+        if (activeTab === "agent") openAgentHub();
       } catch (e) { toast(e.message || "Could not create task."); }
       finally { tBtn.disabled = false; tBtn.textContent = "Add"; }
     };
@@ -608,71 +673,13 @@
     const tWrap = el("div", "r-card"); tWrap.append(el("p", "r-empty", "Loading PC tasks…"));
     const aWrap = el("div", "r-card"); aWrap.append(el("p", "r-empty", "Loading apps…"));
 
-    // Render immediately so Close & Team routines stay instant while RPCs load
-    sheet.replaceChildren(
-      head,
+    // Render immediately so Team routines stay instant while RPCs load
+    agentPane.replaceChildren(
       el("div", "r-head-lbl h-lbl", "Team routines (runs on PC)"), rCard,
       el("div", "r-head-lbl h-lbl", "PC scheduled tasks"), addBox, tWrap,
       el("div", "r-head-lbl h-lbl", "Apps & availability (opens on PC)"), aWrap
     );
-    sheetBg.hidden = false;
-
-    const [tRes, aRes] = await Promise.all([
-      client.call("tasks_list", {}, 15000).then((d) => ({ data: d })).catch((e) => ({ error: e.message || "Could not load PC tasks." })),
-      client.call("apps_list", {}, 15000).then((d) => ({ data: d })).catch((e) => ({ error: e.message || "Could not load apps." }))
-    ]);
-    if (!alive || sheetBg.hidden) return;
-
-    tWrap.replaceChildren();
-    if (tRes.error) {
-      tWrap.append(el("p", "r-empty", tRes.error));
-    } else {
-      const tList = (tRes.data && tRes.data.tasks) || [];
-      if (!tList.length) tWrap.append(el("p", "r-empty", "No scheduled tasks on your PC yet."));
-      tList.forEach((t) => {
-        const row = el("div", "r-row"), m = el("div", "r-row-meta");
-        m.append(el("strong", null, t.title), el("span", null, (t.when || "Scheduled") + (t.lastOk === false ? " · Last run failed" : t.lastOk === true ? " · Last run OK" : "")));
-        const rb = el("button", "r-btn is-sm is-primary", t.running ? "Running" : "Run"); rb.type = "button"; rb.disabled = !!t.running;
-        rb.onclick = async (e) => {
-          e.stopPropagation(); rb.disabled = true; rb.textContent = "Running…";
-          try {
-            const out = await client.call("task_run", { id: t.id }, 180000);
-            if (out?.awaitingApproval) toast(out.text || "Needs your OK on PC.");
-            else if (out?.queued) toast("Queued for your PC.");
-            else toast("Task finished on PC");
-            if (alive && !sheetBg.hidden) openAgentHub();
-          } catch (err) { toast(err.message || "Task failed on PC."); rb.disabled = false; rb.textContent = "Run"; }
-        };
-        row.append(svg("spark"), m, rb); tWrap.append(row);
-      });
-    }
-
-    aWrap.replaceChildren();
-    if (aRes.error) {
-      aWrap.append(el("p", "r-empty", aRes.error));
-    } else {
-      const aList = (aRes.data && aRes.data.apps) || [];
-      if (!aList.length) aWrap.append(el("p", "r-empty", "No apps available from PC."));
-      aList.forEach((app) => {
-        const row = el("div", "r-row"), m = el("div", "r-row-meta");
-        m.append(el("strong", null, app.name), el("span", null, app.does));
-        const ob = el("button", "r-btn is-sm", "Open"); ob.type = "button";
-        ob.onclick = async () => {
-          if (ob.disabled) return;
-          ob.disabled = true; ob.textContent = "Opening…";
-          try {
-            const opened = await client.call("open_tab", { url: app.url, activate: true }, 15000);
-            selectedTab = { id: opened.id, title: app.name, url: opened.url, kind: "page" };
-            useTab = true; alive = false; sheetBg.hidden = true;
-            toast("Opened " + app.name + " on PC — tap Send to check");
-            if (activeTab !== "home") setTab("home"); else paintHome();
-            fill("Check availability, prices, timings, and sold-out status on this " + app.name + " page. Do not guess missing details.");
-          } catch (err) { toast(err.message || "Could not open app on PC."); }
-          finally { ob.disabled = false; ob.textContent = "Open"; }
-        };
-        row.append(svg("globe"), m, ob); aWrap.append(row);
-      });
-    }
+    agentLists = { tWrap, aWrap };
   }
 
   function useSkill(it) { mode = { type: "skill", id: it.id, title: it.title }; sheetBg.hidden = true; if (activeTab !== "home") setTab("home"); else paintChips(); box.focus(); }
@@ -769,6 +776,7 @@
     const chipScroll = libPane.querySelector(".r-tabs")?.scrollLeft || 0;
     const online = client.isConnected();
     [...libPane.children].forEach((n) => { if (!online || n !== searchRow) n.remove(); });
+    libPane.prepend(el("h2", "r-title", "Library")); // the bottom bar has no Library button to show where you are
     if (!online) {
       const b = el("div", "r-banner is-off");
       const m = el("div", "r-banner-meta");
@@ -832,11 +840,13 @@
 
   client.onConn((ready) => {
     if (activeTab === "home") { paintHome(); if (ready) refreshStatus(); }
+    if (activeTab === "agent") openAgentHub();
     if (activeTab === "library") { renderLibrary(); if (ready) refreshLibrary(); }
   });
   addEventListener("sharpt-manual-refresh", () => {
     if (client.isConnected()) {
       refreshStatus();
+      if (activeTab === "agent") openAgentHub();
       if (activeTab === "library") refreshLibrary();
     } else if (activeTab === "home") {
       paintHome();
@@ -846,5 +856,5 @@
   // A paired phone opens where it was left, and a new one on Drop, where pairing starts
   let first = "drop";
   try { if (localStorage.getItem("drop-host")) first = localStorage.getItem("sharpt-tab") || "home"; } catch { /* Drop */ }
-  setTab(navBtns.some((b) => b.dataset.rtab === first) ? first : "drop");
+  setTab(first === "library" || navBtns.some((b) => b.dataset.rtab === first) ? first : "drop");
 })();
