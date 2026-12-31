@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1c1c1c">
 <link rel="stylesheet" href="drop.css?v=5">
 <link rel="stylesheet" href="pages.css?v=1">
-<link rel="stylesheet" href="app.css?v=1">
+<link rel="stylesheet" href="app.css?v=2">
 <script src="prefs.js?v=1"></script>
 </head>
 <body class="page">
@@ -47,12 +47,12 @@
   }));
   show();
 
-  // Shown over the chat, this page asks it to start afresh once closed
-  const tellChat = () => { if (window.parent !== window) window.parent.postMessage({ sharptCleared: true }, location.origin); };
+  // Shown over the chat, this page tells it what was cleared (Drop history vs Delete everything)
+  const tellChat = (scope) => { if (window.parent !== window) window.parent.postMessage({ sharptCleared: scope }, location.origin); };
   const failed = () => say("Could not clear. Check that site storage is allowed.");
   document.getElementById("history").addEventListener("click", () => {
     if (!confirm("Clear the messages and files kept by Drop in this browser?")) return;
-    DropHistory.clear().then(() => { say("History cleared."); tellChat(); }, failed);
+    DropHistory.clear().then(() => { say("History cleared."); tellChat("history"); }, failed);
   });
   document.getElementById("all").addEventListener("click", () => {
     if (!confirm("Delete history, chats, profile, theme and the saved computer from this browser? This cannot be undone.")) return;
@@ -65,7 +65,7 @@
         keys.filter(ours).forEach((k) => box.removeItem(k));
       });
       SharptPrefs.set("dark"); localStorage.removeItem("sharpt-prefs");
-      show(); say("Everything deleted."); tellChat();
+      show(); say("Everything deleted."); tellChat("all");
     }).catch(failed);
   });
 })();

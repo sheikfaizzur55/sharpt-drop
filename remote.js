@@ -92,7 +92,7 @@
   let thread = []; // { role: "user"|"assistant"|"error", text, note, req }
   try { thread = (JSON.parse(localStorage.getItem(CHAT_KEY)) || []).filter((m) => m && typeof m.text === "string"); } catch { /* start empty */ }
   const keepThread = () => { try { if (thread.length) localStorage.setItem(CHAT_KEY, JSON.stringify(thread.slice(-KEEP))); else localStorage.removeItem(CHAT_KEY); } catch { /* full or blocked: the chat still works */ } };
-  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.sharptCleared) newChat(); });
+  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.sharptCleared === "all") newChat(); });
 
   let libGroup = "all";
   let libQuery = "";
@@ -107,6 +107,26 @@
   const sheet = el("div", "r-sheet"); sheetBg.append(sheet);
   document.body.append(sheetBg);
   sheetBg.addEventListener("click", (e) => { if (e.target === sheetBg) sheetBg.hidden = true; });
+  let sheetHistoryPushed = false;
+  let sheetClosingFromPop = false;
+  new MutationObserver(() => {
+    if (!sheetBg.hidden && !sheetHistoryPushed) {
+      sheetHistoryPushed = true;
+      try { history.pushState({ sharptSheet: true }, ""); } catch { /* ignore */ }
+    } else if (sheetBg.hidden && sheetHistoryPushed) {
+      sheetHistoryPushed = false;
+      if (!sheetClosingFromPop && history.state?.sharptSheet) {
+        try { history.back(); } catch { /* ignore */ }
+      }
+      sheetClosingFromPop = false;
+    }
+  }).observe(sheetBg, { attributes: true, attributeFilter: ["hidden"] });
+  addEventListener("popstate", () => {
+    if (!sheetBg.hidden) {
+      sheetClosingFromPop = true;
+      sheetBg.hidden = true;
+    }
+  });
 
   function setTab(name) {
     activeTab = name;

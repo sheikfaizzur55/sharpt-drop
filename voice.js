@@ -196,12 +196,20 @@
     });
   }
 
+  let voiceHistoryPushed = false;
+  let voiceClosingFromPop = false;
+
   function openOverlay(onSend) {
     sendHook = onSend;
     if (!overlay) buildOverlay();
     botTxt.textContent = "";
     youTxt.textContent = "";
+    const wasHidden = overlay.hidden;
     overlay.hidden = false;
+    if (wasHidden && !voiceHistoryPushed) {
+      voiceHistoryPushed = true;
+      try { history.pushState({ sharptVoice: true }, ""); } catch { /* ignore */ }
+    }
     setVoiceState("idle");
     if (SR) setTimeout(() => { if (!overlay.hidden && overlay.dataset.vstate === "idle") toggleVoiceTurn(); }, 180);
     else setVoiceState("idle", "Live mic isn't supported in this browser. Read-aloud still works on replies.");
@@ -211,7 +219,21 @@
     stopListen();
     stopSpeaking();
     if (overlay) overlay.hidden = true;
+    if (voiceHistoryPushed) {
+      voiceHistoryPushed = false;
+      if (!voiceClosingFromPop && history.state && history.state.sharptVoice) {
+        try { history.back(); } catch { /* ignore */ }
+      }
+    }
+    voiceClosingFromPop = false;
   }
+
+  addEventListener("popstate", () => {
+    if (overlay && !overlay.hidden) {
+      voiceClosingFromPop = true;
+      closeOverlay();
+    }
+  });
 
   window.SharptVoice = {
     supported: () => !!SR,

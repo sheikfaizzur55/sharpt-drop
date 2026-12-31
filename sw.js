@@ -1,5 +1,5 @@
 // Receives what Android's share menu sends to Sharpt Drop. Nothing is cached and nothing is sent from here.
-importScripts("share-store.js");
+importScripts("share-store.js?v=5");
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
